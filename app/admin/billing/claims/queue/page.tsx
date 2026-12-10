@@ -20,7 +20,7 @@ export default function SubmissionQueuePage() {
   const chosen = ready.filter(r => picked.has(r.id))
 
   const submit = async (ids: string[]) => {
-    if (!ids.length || !confirm(`Submit ${ids.length} claim(s) to Stedi (test mode)?`)) return
+    if (!ids.length || !confirm(`Submit ${ids.length} claim(s) to Stedi (PRODUCTION: real claim to the payer)?`)) return
     setBusy(true)
     const r = await post<{ results: BatchResult[] }>('/api/admin/billing/claims/submit-batch', { claimIds: ids })
     setResults(r.ok ? r.data.results : [{ ok: false, claimId: '', error: r.data.error ?? 'Batch failed' }])

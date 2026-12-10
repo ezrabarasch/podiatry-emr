@@ -47,7 +47,7 @@ export default function ClaimsListPage() {
       <div className="flex items-start justify-between mb-4">
         <div>
           <h2 className="text-2xl font-semibold text-text">Claims</h2>
-          <p className="text-sm text-text-muted mt-0.5">Professional claims (837P) - Stedi test mode, manual submission</p>
+          <p className="text-sm text-text-muted mt-0.5">Professional claims (837P) - Stedi production, manual submission</p>
         </div>
         <Button onClick={generate} loading={busy}>Generate claims from signed visits</Button>
       </div>

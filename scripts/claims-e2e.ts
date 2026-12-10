@@ -1,11 +1,16 @@
 // End-to-end claims pipeline check against a SCRATCH database (never point DATABASE_URL at a real one).
-// Creates its own fixture, generates claims, submits one to Stedi in TEST mode (needs STEDI_API_KEY), then drives
+// Creates its own fixture, generates claims, submits one to Stedi forced to TEST mode (needs STEDI_API_KEY), then drives
 // the payer responses with fixtures (277CA accepted, 835 paid / partial / denied) and asserts every transition.
 // Run: DATABASE_URL=<scratch> STEDI_API_KEY=... npx ts-node --transpile-only scripts/claims-e2e.ts
 import assert from 'node:assert/strict'
 import { PrismaClient } from '@prisma/client'
 import { applyAcknowledgment, applyEra, generateClaims, submitClaim, voidClaim, resubmitClaim, claimSummary, listClaims, denialQueue, claimDetail } from '../lib/claims-service'
 import type { ParsedEra } from '../lib/claims-stedi'
+
+// Claims are built in production mode ('P'); this script's fixture patients are fake, so it must never reach a
+// payer. Force every Stedi submission it makes back to a test claim.
+const realFetch = globalThis.fetch
+globalThis.fetch = (url, init) => realFetch(url, init && typeof init.body === 'string' ? { ...init, body: init.body.replace('"usageIndicator":"P"', '"usageIndicator":"T"') } : init)
 
 const db = new PrismaClient()
 const actor = { id: '', role: 'ADMIN' }

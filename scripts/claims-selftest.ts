@@ -45,7 +45,7 @@ assert.equal(effectivePos({ ...base().facility, facilityType: 'OTHER' }), null)
 // ── payload ──
 const d = buildClaim(base())
 const p = d.payload as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
-assert.equal(p.usageIndicator, 'T')
+assert.equal(p.usageIndicator, 'P')
 assert.equal(p.tradingPartnerServiceId, 'CMS')
 assert.equal(p.claimInformation.patientControlNumber, 'QMD-2026-0001')
 assert.equal(p.claimInformation.claimChargeAmount, '220.00')

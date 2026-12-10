@@ -198,7 +198,7 @@ export async function submitClaim(db: Db, claimId: string, actor: { id: string; 
   const ref = asRecord(body.claimReference)
   const correlationId = String(ref.correlationId ?? '') || null
   await db.claim.update({ where: { id: claimId }, data: { stediCorrelationId: correlationId } })
-  await event(db, claimId, 'Submitted', `Professional claim ${fresh.patientControlNumber} (837P JSON, test mode) sent to Stedi: $${dec(fresh.totalCharges).toFixed(2)} total`, { rawPayload: body, correlationId, createdBy: actor.id })
+  await event(db, claimId, 'Submitted', `Professional claim ${fresh.patientControlNumber} (837P JSON, production) sent to Stedi: $${dec(fresh.totalCharges).toFixed(2)} total`, { rawPayload: body, correlationId, createdBy: actor.id })
 
   const codes = parseX12Statuses(typeof body.x12 === 'string' ? body.x12 : '')
   if (codes.length) {

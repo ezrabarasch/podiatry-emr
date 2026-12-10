@@ -86,7 +86,7 @@ export default function ClaimDetailPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {canRescrub && <Button variant="secondary" loading={busy} onClick={() => run('rescrub', {}, d => (d.pass ? 'Scrub passed.' : 'Scrub still failing.'))}>Re-scrub</Button>}
-          {canSubmit && <Button loading={busy} onClick={() => confirm('Submit this claim to Stedi (test mode)?') && run('submit', {}, d => String(d.message ?? 'Submitted'))}>Submit</Button>}
+          {canSubmit && <Button loading={busy} onClick={() => confirm('Submit this claim to Stedi (PRODUCTION: real claim to the payer)?') && run('submit', {}, d => String(d.message ?? 'Submitted'))}>Submit</Button>}
           {st === 'Draft' && (
             <Button variant="secondary" loading={busy} onClick={() => {
               const reason = ask('Force submit over a failed scrub. Reason (required, logged):')

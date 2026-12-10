@@ -3,9 +3,9 @@
 // claim JSON (the legacy 837P JSON endpoint named in the billing spec), plus the scrub.
 // DB access lives in lib/claims-service.ts; HTTP in lib/claims-stedi.ts.
 
-// Test mode until the Stedi BAA is signed and a production key exists. Hardcoded on
+// Production mode (live claims to payers). Hardcoded on
 // purpose: flipping it is a code change that must be reviewed, not an env var.
-export const CLAIM_USAGE_INDICATOR = 'T' as const
+export const CLAIM_USAGE_INDICATOR = 'P' as const
 
 // DOS is a calendar date in the practice's timezone, not in UTC.
 export const CLAIM_TZ = 'America/New_York'

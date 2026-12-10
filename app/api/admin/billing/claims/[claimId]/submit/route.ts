@@ -4,7 +4,7 @@ import { requireRole } from '@/lib/auth'
 import { submitClaim } from '@/lib/claims-service'
 
 // POST /api/admin/billing/claims/[claimId]/submit  { force?: boolean, reason?: string }
-// Re-scrubs, then sends to Stedi (test mode). `force` overrides a failed scrub: ADMIN only, reason required, logged.
+// Re-scrubs, then sends to Stedi (production). `force` overrides a failed scrub: ADMIN only, reason required, logged.
 export async function POST(req: Request, context: { params: Promise<{ claimId: string }> }) {
   const { user, error } = await requireRole(['ADMIN', 'OFFICE'])
   if (error) return error
