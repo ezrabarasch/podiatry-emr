@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import AdminShell from '@/app/admin/AdminShell'
-import FacilityForm, { emptyFacility, type FacilityFormValues } from '../FacilityForm'
+import FacilityForm, { emptyFacility, facilityBody, type FacilityFormValues } from '../FacilityForm'
 
 export default function NewFacilityPage() {
   const router = useRouter()
@@ -16,7 +16,7 @@ export default function NewFacilityPage() {
     const res = await fetch('/api/admin/facilities', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(values),
+      body: JSON.stringify(facilityBody(values)),
     })
     if (res.ok) {
       router.push('/admin/facilities')

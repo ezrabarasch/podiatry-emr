@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import AdminShell from '@/app/admin/AdminShell'
-import FacilityForm, { emptyFacility, type FacilityFormValues } from '../FacilityForm'
+import { claimDelayDays, formatZip } from '@/lib/facility'
+import FacilityForm, { emptyFacility, facilityBody, type ContactRow, type FacilityFormValues } from '../FacilityForm'
 
 export default function EditFacilityPage() {
   const router = useRouter()
@@ -23,25 +24,31 @@ export default function EditFacilityPage() {
           ...emptyFacility,
           name: f.name ?? '',
           facilityType: f.facilityType ?? 'SNF',
-          practiceId: f.practiceId ?? '',
+          practiceIds: f.practiceIds ?? [],
+          contacts: (f.contacts ?? []).map((c: Record<string, unknown>): ContactRow => ({
+            id: c.id as string,
+            key: c.id as string,
+            contactType: String(c.contactType),
+            firstName: String(c.firstName ?? ''),
+            lastName: String(c.lastName ?? ''),
+            email: String(c.email ?? ''),
+            phone: String(c.phone ?? ''),
+            extension: String(c.extension ?? ''),
+            isPrimary: !!c.isPrimary,
+          })),
+          claimGenerationDelayDays: String(claimDelayDays(f.preferences)),
           address: f.address ?? '',
           addressLine1: f.addressLine1 ?? '',
           addressLine2: f.addressLine2 ?? '',
           city: f.city ?? '',
           state: f.state ?? '',
-          zipCode: f.zipCode ?? '',
+          zipCode: formatZip(f.zipCode ?? ''),
           phone: f.phone ?? '',
           fax: f.fax ?? '',
           tin: f.tin ?? '',
           npi: f.npi ?? '',
           posCode: f.posCode ?? '',
           pccFacilityId: f.pccFacilityId ?? '',
-          adminContactName: f.adminContactName ?? '',
-          adminContactPhone: f.adminContactPhone ?? '',
-          adminContactEmail: f.adminContactEmail ?? '',
-          donContactName: f.donContactName ?? '',
-          donContactPhone: f.donContactPhone ?? '',
-          donContactEmail: f.donContactEmail ?? '',
           active: f.active ?? true,
         })
       })
@@ -53,7 +60,7 @@ export default function EditFacilityPage() {
     const res = await fetch(`/api/admin/facilities/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(values),
+      body: JSON.stringify(facilityBody(values)),
     })
     if (res.ok) {
       router.push('/admin/facilities')
@@ -81,7 +88,7 @@ export default function EditFacilityPage() {
         saving={saving}
         error={error}
         submitLabel="Save Changes"
-        showActive
+        isEdit
       />
     </AdminShell>
   )

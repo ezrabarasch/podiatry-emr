@@ -2,7 +2,7 @@
 // client/parsers (lib/claims-stedi.ts). Routes stay thin and call these.
 import type { ClaimEventType, ClaimStatus, Prisma, PrismaClient } from '@prisma/client'
 import {
-  buildClaim, generatePatientControlNumberFrom, scrubClaim, ymdInTz,
+  buildClaim, generatePatientControlNumberFrom, pickBillingPractice, scrubClaim, ymdInTz,
   type ClaimContext, type ClaimDraft, type PayerKind,
 } from '@/lib/claims'
 import {
@@ -59,7 +59,7 @@ export async function nextPatientControlNumber(db: Db): Promise<string> {
 export async function loadClaimContext(db: Db, visitId: string, patientControlNumber: string): Promise<ClaimContext | null> {
   const visit = await db.visit.findUnique({
     where: { id: visitId },
-    include: { note: true, provider: true, patient: { include: { facility: { include: { practice: true } }, coverages: true } } },
+    include: { note: true, provider: { include: { practices: true } }, patient: { include: { facility: { include: { practices: { include: { practice: true } } } }, coverages: true } } },
   })
   if (!visit) return null
   const p = visit.patient
@@ -67,13 +67,14 @@ export async function loadClaimContext(db: Db, visitId: string, patientControlNu
   const cov = live.find(c => c.isPrimary) ?? live[0] ?? null
   const codes = Array.isArray(visit.note?.cptCodes) ? (visit.note!.cptCodes as unknown[]).map(c => String(asRecord(c).code ?? '').toUpperCase()).filter(Boolean) : []
   const fees = await db.feeScheduleItem.findMany({ where: { cptCode: { in: codes } } })
+  const practice = pickBillingPractice(p.facility.practices.map(l => l.practice), visit.provider.practices.map(l => l.practiceId))
   return {
     visit: { id: visit.id, visitDate: visit.visitDate, note: visit.note ? { cptCodes: visit.note.cptCodes, diagnoses: visit.note.diagnoses } : null },
     patient: { firstName: p.firstName, lastName: p.lastName, dob: p.dob, gender: p.gender, addr: p },
     coverage: cov ? { payerName: cov.payerName, payerType: cov.payerType, memberId: cov.memberId, groupId: cov.groupId } : null,
     provider: { firstName: visit.provider.firstName, lastName: visit.provider.lastName, credentials: visit.provider.credentials, npi: visit.provider.npi, phone: visit.provider.phone },
     facility: { name: p.facility.name, facilityType: p.facility.facilityType, address: p.facility.address, npi: p.facility.npi, posCode: p.facility.posCode, addr: p.facility },
-    practice: p.facility.practice ? { name: p.facility.practice.name, tin: p.facility.practice.tin, groupNpi: p.facility.practice.groupNpi, address: p.facility.practice.address, phone: p.facility.practice.phone } : null,
+    practice: practice ? { name: practice.name, tin: practice.tin, groupNpi: practice.groupNpi, address: practice.address, phone: practice.phone } : null,
     fees: Object.fromEntries(fees.map(f => [f.cptCode, Number(f.amount)])),
     payerId: cov ? await resolvePayerId(db, cov.payerName, cov.payerType) : null,
     patientControlNumber,

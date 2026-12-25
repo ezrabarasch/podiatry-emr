@@ -110,6 +110,13 @@ export function generatePatientControlNumberFrom(seq: number, now: Date = new Da
   return `QMD-${ymdInTz(now).slice(0, 4)}-${String(seq).padStart(4, '0')}`
 }
 
+/** Which of a facility's practices bills a visit: the only one, else the only one the rendering provider belongs to. Never guesses a TIN. */
+export function pickBillingPractice<T extends { id: string }>(practices: T[], providerPracticeIds: string[]): T | null {
+  if (practices.length === 1) return practices[0]
+  const mine = practices.filter(p => providerPracticeIds.includes(p.id))
+  return mine.length === 1 ? mine[0] : null
+}
+
 /** The effective place of service: the facility's own code, else the default for its type. */
 export function effectivePos(f: ClaimFacility): string | null {
   if (f.posCode && f.posCode.trim()) return f.posCode.trim()
@@ -289,7 +296,7 @@ export function scrubClaim(ctx: ClaimContext, opts: { duplicateOf?: string | nul
   if (!provider.npi || !/^\d{10}$/.test(provider.npi.trim())) errors.push('Rendering provider has no valid 10-digit NPI')
   if (!effectivePos(facility)) errors.push('Facility has no place-of-service code')
   if (!resolveAddress(facility.addr, facility.address)) errors.push('Facility address is missing or incomplete (street, city, state and ZIP are required)')
-  if (!practice) errors.push('Facility is not linked to a practice (billing provider)')
+  if (!practice) errors.push('No billing practice: link the facility to a practice, or if it has several, assign the provider to exactly one of them')
   else {
     if (digits(practice.tin).length !== 9) errors.push('Practice TIN (EIN) is missing or not 9 digits')
     if (!(practice.groupNpi?.trim() || provider.npi?.trim())) errors.push('Billing provider has no NPI')

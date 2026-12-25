@@ -2,7 +2,9 @@
 // Run: TS_NODE_COMPILER_OPTIONS='{"module":"commonjs","moduleResolution":"node"}' npx ts-node --transpile-only scripts/claims-selftest.ts
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
-import { buildClaim, deriveModifiers, effectivePos, generatePatientControlNumberFrom, parseAddress, scrubClaim, ymdInTz, type ClaimContext } from '../lib/claims'
+import { claimDelayDays, formatZip, parseContacts, parsePracticeIds, parsePreferences, serviceTypesOf, ZIP_PLUS4 } from '../lib/facility'
+import { parseFacilityBilling } from '../lib/facility-billing'
+import { pickBillingPractice, buildClaim, deriveModifiers, effectivePos, generatePatientControlNumberFrom, parseAddress, scrubClaim, ymdInTz, type ClaimContext } from '../lib/claims'
 import { normalizeFee, parseFeeCsv } from '../lib/fee-schedule'
 import { computeEraOutcome, outcomeOf, parse277Report, parseEraReport, parseX12Statuses, verifyStediSignature } from '../lib/claims-stedi'
 
@@ -197,5 +199,33 @@ assert.equal(verifyStediSignature(hdr(), body, ''), false)
   assert.deepEqual(parseFeeCsv('').errors, ['No rows found'])
   assert.equal(typeof normalizeFee('11721', 85.555), 'object'); assert.equal((normalizeFee('11721', 85.555) as { amount: number }).amount, 85.56)
 }
+
+// ── facility rules ──
+const two = [{ id: 'a' }, { id: 'b' }]
+assert.equal(pickBillingPractice([two[0]], [])?.id, 'a')                // one practice: that one
+assert.equal(pickBillingPractice(two, ['b'])?.id, 'b')                  // several: the provider's
+assert.equal(pickBillingPractice(two, []), null)                        // provider in none: never guess
+assert.equal(pickBillingPractice(two, ['a', 'b']), null)                // provider in both: never guess
+assert.equal(pickBillingPractice([], ['a']), null)
+assert.equal(formatZip('123456789'), '12345-6789')
+assert.equal(formatZip('12345-'), '12345-')
+assert.equal(formatZip('12345'), '12345')
+assert.ok(ZIP_PLUS4.test('12345') && ZIP_PLUS4.test('12345-6789') && !ZIP_PLUS4.test('12345-67') && !ZIP_PLUS4.test('123456789'))
+assert.deepEqual(parseFacilityBilling({ zipCode: '123456789' }), { data: { zipCode: '12345-6789' } })
+assert.ok('error' in parseFacilityBilling({ zipCode: '1234' }))
+const zipPayload = (zipCode: string) => (buildClaim({ ...base(), facility: { ...base().facility, addr: { addressLine1: '1 A St', city: 'Miami', state: 'FL', zipCode } } }).payload as any).claimInformation.serviceFacilityLocation.address.postalCode // eslint-disable-line @typescript-eslint/no-explicit-any
+assert.equal(zipPayload('33101-1234'), '331011234')                    // Stedi: nine digits, no punctuation
+assert.equal(zipPayload('33101'), '33101')                             // never padded
+assert.equal(claimDelayDays({}), 2)
+assert.equal(claimDelayDays(null), 2)
+assert.equal(claimDelayDays({ claimGenerationDelayDays: 0 }), 0)
+for (const bad of [-1, 31, 2.5, null, '5']) assert.ok('error' in parsePreferences({ claimGenerationDelayDays: bad }))
+assert.ok('data' in parsePreferences({ claimGenerationDelayDays: 30 }))
+assert.ok('error' in parsePracticeIds([]))
+assert.deepEqual(parsePracticeIds(['a', 'a', 'b']), { data: ['a', 'b'] })
+assert.ok('error' in parseContacts([{ contactType: 'CEO', firstName: 'x' }]))
+assert.ok('error' in parseContacts([{ contactType: 'DON' }]))
+assert.ok('data' in parseContacts([{ contactType: 'UNIT_MANAGER', phone: '555' }]))
+assert.deepEqual(serviceTypesOf([{ practice: { serviceTypes: [{ careflowType: 'x' }] } }, { practice: { serviceTypes: [{ careflowType: 'x' }, { careflowType: 'y' }] } }]), ['x', 'y'])
 
 console.log('claims selftest: all assertions passed')

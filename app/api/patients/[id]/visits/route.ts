@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { serviceTypesOf } from '@/lib/facility'
 import { getSessionUser, requireRole } from '@/lib/auth'
 import { pageParams } from '@/lib/pagination'
 import { enqueueEligibility } from '@/lib/stedi'
@@ -45,12 +46,12 @@ export async function POST(
 
   const patient = await prisma.patient.findUnique({
     where: { id },
-    include: { facility: { include: { practice: { include: { serviceTypes: true } } } } },
+    include: { facility: { include: { practices: { include: { practice: { include: { serviceTypes: true } } } } } }, },
   })
 
   if (!patient) return NextResponse.json({ error: 'Patient not found' }, { status: 404 })
 
-  const allowed = patient.facility.practice?.serviceTypes.map(st => st.careflowType) ?? []
+  const allowed = serviceTypesOf(patient.facility.practices)
   if (allowed.length === 0) {
     return NextResponse.json({ error: "No service type available for this patient's practice" }, { status: 400 })
   }

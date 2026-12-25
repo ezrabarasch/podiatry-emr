@@ -92,15 +92,46 @@ model Facility {
   donContactName    String?
   donContactPhone   String?
   donContactEmail   String?
-  practiceId    String?      // nullable — existing facilities predate Practice
+  preferences   Json?        @default("{}") // { claimGenerationDelayDays } - see lib/facility.ts
   active        Boolean      @default(true)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
-  practice      Practice?    @relation(fields: [practiceId], references: [id])
+  practices     FacilityPractice[]
+  contacts      FacilityContact[]
   patients      Patient[]
 
   @@map("facilities")
+}
+
+model FacilityPractice {
+  id         String   @id @default(cuid())
+  facilityId String
+  practiceId String
+  facility   Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  practice   Practice @relation(fields: [practiceId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([facilityId, practiceId])
+  @@map("facility_practices")
+}
+
+model FacilityContact {
+  id          String   @id @default(cuid())
+  facilityId  String
+  facility    Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  contactType String // "ADMIN" | "DON" | "UNIT_MANAGER"
+  firstName   String
+  lastName    String
+  email       String?
+  phone       String?
+  extension   String?
+  isPrimary   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([facilityId])
+  @@map("facility_contacts")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -119,7 +150,7 @@ model Practice {
   createdAt    DateTime               @default(now())
   updatedAt    DateTime               @updatedAt
 
-  facilities   Facility[]
+  facilities   FacilityPractice[]
   providers    ProviderPractice[]
   serviceTypes PracticeServiceType[]
 

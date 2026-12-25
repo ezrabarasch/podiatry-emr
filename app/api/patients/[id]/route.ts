@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { serviceTypesOf } from '@/lib/facility'
 import { getSessionUser } from '@/lib/auth'
 
 export async function GET(
@@ -18,7 +19,7 @@ export async function GET(
       include: {
         // include (not select) here so every existing facility field the
         // page reads is preserved — we're only adding the practice chain.
-        facility: { include: { practice: { include: { serviceTypes: true } } } },
+        facility: { include: { practices: { include: { practice: { include: { serviceTypes: true } } } } } },
         coverages: { where: { active: true }, orderBy: { isPrimary: 'desc' } },
         diagnoses: { where: { active: true }, orderBy: { syncedAt: 'desc' }, take: 1, select: { syncedAt: true } },
         visits: { orderBy: { visitDate: 'desc' }, take: 1, select: { visitDate: true, visitType: true, status: true } },
@@ -30,7 +31,7 @@ export async function GET(
 
   if (!patient) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const availableServiceTypes = patient.facility.practice?.serviceTypes.map(st => st.careflowType) ?? []
+  const availableServiceTypes = serviceTypesOf(patient.facility.practices)
 
   return NextResponse.json({ ...patient, signedVisitCount, availableServiceTypes })
 }

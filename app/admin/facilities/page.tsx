@@ -11,15 +11,16 @@ interface Facility {
   name: string
   facilityType: string
   address: string | null
-  adminContactName: string | null
-  adminContactPhone: string | null
-  donContactName: string | null
-  donContactPhone: string | null
+  practices: { practice: { id: string; name: string } }[]
+  contacts: { contactType: string; firstName: string; lastName: string; phone: string | null }[]
   active: boolean
 }
 
-const contact = (name: string | null, phone: string | null) =>
-  name ? `${name}${phone ? ` · ${phone}` : ''}` : '—'
+/** The first contact of a type (the API lists primaries first). */
+const contact = (f: Facility, type: string) => {
+  const c = f.contacts.find(x => x.contactType === type)
+  return c ? [`${c.firstName} ${c.lastName}`.trim(), c.phone].filter(Boolean).join(' · ') || '—' : '—'
+}
 
 export default function AdminFacilitiesPage() {
   const router = useRouter()
@@ -56,7 +57,7 @@ export default function AdminFacilitiesPage() {
         <Button size="lg" onClick={() => router.push('/admin/facilities/new')}>+ New Facility</Button>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
         {loading ? (
           <div className="p-8 text-center text-slate-400 text-sm">Loading facilities...</div>
         ) : facilities.length === 0 ? (
@@ -65,21 +66,29 @@ export default function AdminFacilitiesPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50">
-                {['Name', 'Type', 'Address', 'Admin Contact', 'DON Contact', 'Status', ''].map((h, i) => (
-                  <th key={i} className="text-left px-5 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide">{h}</th>
+                {['Name', 'Type', 'Practices', 'Address', 'Admin Contact', 'DON Contact', 'Status', ''].map((h, i) => (
+                  <th key={i} className="text-left px-3 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {facilities.map(f => (
                 <tr key={f.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                  <td className="px-5 py-4 text-sm font-medium text-slate-800">{f.name}</td>
-                  <td className="px-5 py-4"><Badge variant={f.facilityType === 'SNF' ? 'snf' : 'alf'} label={f.facilityType} /></td>
-                  <td className="px-5 py-4 text-sm text-slate-600">{f.address ?? '—'}</td>
-                  <td className="px-5 py-4 text-sm text-slate-600">{contact(f.adminContactName, f.adminContactPhone)}</td>
-                  <td className="px-5 py-4 text-sm text-slate-600">{contact(f.donContactName, f.donContactPhone)}</td>
-                  <td className="px-5 py-4"><Badge variant={f.active ? 'active' : 'inactive'} label={f.active ? 'Active' : 'Inactive'} /></td>
-                  <td className="px-5 py-4 text-right whitespace-nowrap">
+                  <td className="px-3 py-4 text-sm font-medium text-slate-800">{f.name}</td>
+                  <td className="px-3 py-4"><Badge variant={f.facilityType === 'SNF' ? 'snf' : 'alf'} label={f.facilityType} /></td>
+                  <td className="px-3 py-4">
+                    <div className="flex flex-wrap gap-1">
+                      {f.practices.length === 0 && <span className="text-sm text-slate-400">—</span>}
+                      {f.practices.map(({ practice }) => (
+                        <span key={practice.id} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{practice.name}</span>
+                      ))}
+                    </div>
+                  </td>
+                  <td className="px-3 py-4 text-sm text-slate-600">{f.address ?? '—'}</td>
+                  <td className="px-3 py-4 text-sm text-slate-600">{contact(f, 'ADMIN')}</td>
+                  <td className="px-3 py-4 text-sm text-slate-600">{contact(f, 'DON')}</td>
+                  <td className="px-3 py-4"><Badge variant={f.active ? 'active' : 'inactive'} label={f.active ? 'Active' : 'Inactive'} /></td>
+                  <td className="px-3 py-4 text-right whitespace-nowrap">
                     <button
                       onClick={() => router.push(`/admin/facilities/${f.id}`)}
                       className="text-sm text-blue-600 hover:text-blue-800 font-medium mr-4"

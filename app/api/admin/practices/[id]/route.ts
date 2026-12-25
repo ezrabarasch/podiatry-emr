@@ -14,7 +14,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     where: { id },
     include: {
       serviceTypes: true,
-      facilities: { select: { id: true, name: true } },
+      facilities: { select: { facility: { select: { id: true, name: true } } } },
       providers: {
         include: {
           user: {
@@ -30,9 +30,10 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
   })
   if (!practice) return NextResponse.json({ error: 'Practice not found' }, { status: 404 })
 
-  const { serviceTypes, providers, ...rest } = practice
+  const { serviceTypes, providers, facilities, ...rest } = practice
   return NextResponse.json({
     ...rest,
+    facilities: facilities.map(l => l.facility),
     serviceTypes: serviceTypes.map(st => st.careflowType),
     providers: providers.map(({ user: { _count, ...u } }) => ({ ...u, practiceCount: _count.practices })),
   })
