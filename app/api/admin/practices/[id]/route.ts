@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { CareflowType, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { requireRole } from '@/lib/auth'
+import { parseInsuranceGroupIds, parsePracticeFields } from '@/lib/practice'
 
 const trimOrNull = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
 
@@ -14,6 +15,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     where: { id },
     include: {
       serviceTypes: true,
+      insuranceGroupIds: { orderBy: { payerName: 'asc' } },
       facilities: { select: { facility: { select: { id: true, name: true } } } },
       providers: {
         include: {
@@ -51,9 +53,16 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
     if (!b.name.trim()) return NextResponse.json({ error: 'Name is required' }, { status: 400 })
     data.name = b.name.trim()
   }
-  if (b.tin !== undefined) data.tin = trimOrNull(b.tin)
-  if (b.groupNpi !== undefined) data.groupNpi = trimOrNull(b.groupNpi)
-  if (b.address !== undefined) data.address = trimOrNull(b.address)
+  const fields = parsePracticeFields(b, true)
+  const invalid = Object.values(fields.errors)[0]
+  if (invalid) return NextResponse.json({ error: invalid }, { status: 400 })
+  Object.assign(data, fields.data)
+  if (b.insuranceGroupIds !== undefined) {
+    const groupIds = parseInsuranceGroupIds(b.insuranceGroupIds)
+    if ('error' in groupIds) return NextResponse.json({ error: groupIds.error }, { status: 400 })
+    // ponytail: rows are replaced on each save (nothing references them), so createdAt means "last saved".
+    data.insuranceGroupIds = { deleteMany: {}, create: groupIds.data }
+  }
   if (b.phone !== undefined) data.phone = trimOrNull(b.phone)
   if (b.email !== undefined) data.email = trimOrNull(b.email)
   if (b.active !== undefined) data.active = !!b.active

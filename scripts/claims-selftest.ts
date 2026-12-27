@@ -5,6 +5,7 @@ import { createHmac } from 'node:crypto'
 import { claimDelayDays, formatZip, parseContacts, parsePracticeIds, parsePreferences, serviceTypesOf, ZIP_PLUS4 } from '../lib/facility'
 import { parseFacilityBilling } from '../lib/facility-billing'
 import { pickBillingPractice, buildClaim, deriveModifiers, effectivePos, generatePatientControlNumberFrom, parseAddress, scrubClaim, ymdInTz, type ClaimContext } from '../lib/claims'
+import { formatTin, isValidNpi, parseInsuranceGroupIds, parsePracticeFields } from '../lib/practice'
 import { normalizeFee, parseFeeCsv } from '../lib/fee-schedule'
 import { computeEraOutcome, outcomeOf, parse277Report, parseEraReport, parseX12Statuses, verifyStediSignature } from '../lib/claims-stedi'
 
@@ -227,5 +228,33 @@ assert.ok('error' in parseContacts([{ contactType: 'CEO', firstName: 'x' }]))
 assert.ok('error' in parseContacts([{ contactType: 'DON' }]))
 assert.ok('data' in parseContacts([{ contactType: 'UNIT_MANAGER', phone: '555' }]))
 assert.deepEqual(serviceTypesOf([{ practice: { serviceTypes: [{ careflowType: 'x' }] } }, { practice: { serviceTypes: [{ careflowType: 'x' }, { careflowType: 'y' }] } }]), ['x', 'y'])
+
+// ── practice rules ──
+assert.ok(isValidNpi('1234567893') && isValidNpi('1999999984'))
+assert.ok(!isValidNpi('1234567890') && !isValidNpi('123456789') && !isValidNpi('12345678934'))
+assert.equal(formatTin('123456789'), '12-3456789')
+assert.equal(formatTin('12-'), '12')
+const goodPractice = { tin: '123456789', groupNpi: '1234567893', addressLine1: '1 A St', city: 'Miami', state: 'fl', zip: '331014567', taxonomyCode: '213e00000x' }
+assert.deepEqual(parsePracticeFields(goodPractice, false), { data: { ...goodPractice, tin: '12-3456789', state: 'FL', zip: '33101-4567', taxonomyCode: '213E00000X', addressLine2: null }, errors: {} })
+assert.deepEqual(Object.keys(parsePracticeFields({}, false).errors).sort(), ['addressLine1', 'city', 'groupNpi', 'state', 'tin', 'zip'])
+assert.deepEqual(parsePracticeFields({}, true), { data: {}, errors: {} })               // PUT {active} stays allowed
+assert.ok(parsePracticeFields({ tin: 'ab12-3456789' }, true).errors.tin)                 // no silent cleanup of junk
+assert.ok(parsePracticeFields({ taxonomyCode: '213E' }, true).errors.taxonomyCode)
+assert.ok('error' in parseInsuranceGroupIds([{ payerName: 'Molina' }]))
+assert.ok('error' in parseInsuranceGroupIds([{ payerName: 'A', payerId: 'x1', groupId: '1' }, { payerName: 'B', payerId: 'X1', groupId: '2' }]))
+{
+  const billing = (mut: (c: ClaimContext) => void) => { const c = base(); mut(c); return (buildClaim(c).payload as any).billing } // eslint-disable-line @typescript-eslint/no-explicit-any
+  const rows = [{ payerName: 'Medicare', payerId: null, groupId: 'BY-NAME' }, { payerName: 'Other label', payerId: 'CMS', groupId: 'BY-ID' }]
+  assert.equal(billing(c => { c.practice!.insuranceGroupIds = rows }).commercialNumber, 'BY-ID')
+  assert.equal(billing(c => { c.practice!.insuranceGroupIds = [rows[0]] }).commercialNumber, 'BY-NAME')
+  assert.equal(billing(c => { c.practice!.insuranceGroupIds = [{ payerName: 'Medicare', payerId: '87726', groupId: 'X' }] }).commercialNumber, undefined)
+  assert.equal(billing(() => {}).commercialNumber, undefined)
+  assert.equal(billing(c => { c.practice!.taxonomyCode = '193200000X' }).taxonomyCode, '193200000X')
+  assert.deepEqual(billing(c => { c.practice!.addr = { addressLine1: '5 New Rd', city: 'Miami', state: 'FL', zipCode: '33101-4567' } }).address, { address1: '5 New Rd', city: 'Miami', state: 'FL', postalCode: '331014567' })
+  assert.equal(billing(c => { c.practice!.groupNpi = null }).npi, '')                    // no provider-NPI fallback
+}
+fails(c => { c.practice!.groupNpi = null }, /Group NPI/)
+fails(c => { c.practice!.groupNpi = '1234567890' }, /Group NPI/)
+fails(c => { c.practice!.address = '200 Ocean Dr, Miami Beach, FL 33139' }, /nine digits/)
 
 console.log('claims selftest: all assertions passed')

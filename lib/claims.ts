@@ -3,6 +3,8 @@
 // claim JSON (the legacy 837P JSON endpoint named in the billing spec), plus the scrub.
 // DB access lives in lib/claims-service.ts; HTTP in lib/claims-stedi.ts.
 
+import { isValidNpi } from './practice'
+
 // Production mode (live claims to payers). Hardcoded on
 // purpose: flipping it is a code change that must be reviewed, not an env var.
 export const CLAIM_USAGE_INDICATOR = 'P' as const
@@ -19,7 +21,11 @@ export interface ClaimPatient { firstName: string; lastName: string; dob: Date; 
 export interface ClaimCoverage { payerName: string; payerType: PayerKind; memberId: string | null; groupId: string | null }
 export interface ClaimProvider { firstName: string; lastName: string; credentials: string | null; npi: string | null; phone: string | null }
 export interface ClaimFacility { name: string; facilityType: string; address: string | null; npi: string | null; posCode: string | null; addr?: AddrFields }
-export interface ClaimPractice { name: string; tin: string | null; groupNpi: string | null; address: string | null; phone: string | null }
+export interface ClaimGroupId { payerName: string; payerId: string | null; groupId: string }
+export interface ClaimPractice {
+  name: string; tin: string | null; groupNpi: string | null; address: string | null; phone: string | null
+  addr?: AddrFields; taxonomyCode?: string | null; insuranceGroupIds?: ClaimGroupId[]
+}
 
 export interface ClaimContext {
   visit: ClaimVisit
@@ -117,6 +123,13 @@ export function pickBillingPractice<T extends { id: string }>(practices: T[], pr
   return mine.length === 1 ? mine[0] : null
 }
 
+/** The practice's group ID with this payer: by Stedi payer ID, else by name among rows saved without one. */
+export function findGroupId(rows: ClaimGroupId[], payerId: string | null, payerName: string): string | undefined {
+  const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
+  const byId = payerId ? rows.find(r => r.payerId?.toUpperCase() === payerId.toUpperCase()) : undefined
+  return (byId ?? rows.find(r => !r.payerId && norm(r.payerName) === norm(payerName)))?.groupId
+}
+
 /** The effective place of service: the facility's own code, else the default for its type. */
 export function effectivePos(f: ClaimFacility): string | null {
   if (f.posCode && f.posCode.trim()) return f.posCode.trim()
@@ -180,9 +193,9 @@ export function buildClaim(ctx: ClaimContext): ClaimDraft {
   const facAddr = resolveAddress(facility.addr, facility.address)
   // CMS-1500 box 5: the patient's own address; the facility's only when PCC gave us none.
   const patAddr = structuredAddress(patient.addr) ?? facAddr
-  const prAddr = parseAddress(practice?.address)
+  const prAddr = resolveAddress(practice?.addr, practice?.address)
   const tin = digits(practice?.tin)
-  const billingNpi = practice?.groupNpi?.trim() || provider.npi?.trim() || ''
+  const billingNpi = practice?.groupNpi?.trim() ?? '' // never the provider's own NPI: scrub fails without a group NPI
   const taxonomy = (provider.credentials ?? '').toUpperCase().includes('DPM') ? '213E00000X' : undefined
   const gender = (patient.gender ?? '').trim().charAt(0).toUpperCase()
   const payerKind: PayerKind = coverage?.payerType ?? 'OTHER'
@@ -213,7 +226,8 @@ export function buildClaim(ctx: ClaimContext): ClaimDraft {
       providerType: 'BillingProvider',
       npi: billingNpi,
       employerId: tin,
-      taxonomyCode: taxonomy,
+      taxonomyCode: practice?.taxonomyCode?.trim() || taxonomy,
+      commercialNumber: coverage ? findGroupId(practice?.insuranceGroupIds ?? [], ctx.payerId, coverage.payerName) : undefined,
       organizationName: practice?.name ?? '',
       address: addr(prAddr),
       contactInformation: { name: practice?.name ?? '', phoneNumber: digits(practice?.phone) || undefined },
@@ -299,8 +313,10 @@ export function scrubClaim(ctx: ClaimContext, opts: { duplicateOf?: string | nul
   if (!practice) errors.push('No billing practice: link the facility to a practice, or if it has several, assign the provider to exactly one of them')
   else {
     if (digits(practice.tin).length !== 9) errors.push('Practice TIN (EIN) is missing or not 9 digits')
-    if (!(practice.groupNpi?.trim() || provider.npi?.trim())) errors.push('Billing provider has no NPI')
-    if (!parseAddress(practice.address)) errors.push('Practice address is missing or not in "street, city, ST ZIP" form')
+    if (!isValidNpi(practice.groupNpi?.trim() ?? '')) errors.push('Practice Group NPI is missing or not a valid NPI')
+    const billingAddr = resolveAddress(practice.addr, practice.address)
+    if (!billingAddr) errors.push('Practice address is missing or incomplete (street, city, state and ZIP are required)')
+    else if (billingAddr.postalCode.length !== 9) errors.push('Practice ZIP needs all nine digits (ZIP+4) to bill')
   }
 
   if (Number.isNaN(patient.dob.getTime())) errors.push('Patient has no date of birth')

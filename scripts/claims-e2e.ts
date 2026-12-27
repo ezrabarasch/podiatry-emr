@@ -22,7 +22,7 @@ async function main() {
   assert.match(url, /claims_scratch/, 'refusing to run: DATABASE_URL is not the scratch DB')
 
   step('fixture')
-  const practice = await db.practice.create({ data: { name: 'Scratch Podiatry', tin: '123456789', groupNpi: '1234567893', address: '1 Practice Way, Hartford, CT 06103', phone: '2035550100' } })
+  const practice = await db.practice.create({ data: { name: 'Scratch Podiatry', tin: '123456789', groupNpi: '1234567893', addressLine1: '1 Practice Way', city: 'Hartford', state: 'CT', zip: '06103-1234', phone: '2035550100' } })
   const facility = await db.facility.create({ data: { name: 'Scratch SNF', facilityType: 'SNF', posCode: '31', npi: '1234567893', address: '100 Main St, Milford, CT 06460', practices: { create: { practiceId: practice.id } } } })
   const provider = await db.user.create({ data: { username: `e2e-prov-${Date.now()}`, firstName: 'Pat', lastName: 'Foot', credentials: 'DPM', role: 'PROVIDER', password: 'x', npi: '1234567893', phone: '2035550101' } })
   actor.id = provider.id

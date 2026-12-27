@@ -141,9 +141,15 @@ model FacilityContact {
 model Practice {
   id           String                 @id @default(uuid())
   name         String
-  tin          String?
-  groupNpi     String?
-  address      String?
+  tin          String?                @db.VarChar(10)
+  groupNpi     String?                @db.VarChar(10)
+  address      String? // legacy single-string address, kept for reference
+  addressLine1 String?
+  addressLine2 String?
+  city         String?
+  state        String?                @db.VarChar(2)
+  zip          String?                @db.VarChar(10)
+  taxonomyCode String?                @db.VarChar(10)
   phone        String?
   email        String?
   active       Boolean                @default(true)
@@ -154,7 +160,24 @@ model Practice {
   providers    ProviderPractice[]
   serviceTypes PracticeServiceType[]
 
+  insuranceGroupIds PracticeInsuranceGroupId[]
+
   @@map("practices")
+}
+
+// A practice's own group ID with each payer (billing provider secondary identifier).
+model PracticeInsuranceGroupId {
+  id         String   @id @default(cuid())
+  practiceId String
+  practice   Practice @relation(fields: [practiceId], references: [id], onDelete: Cascade)
+  payerName  String
+  payerId    String? // Stedi payer id
+  groupId    String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([practiceId, payerId])
+  @@map("practice_insurance_group_ids")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
