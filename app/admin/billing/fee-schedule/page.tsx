@@ -5,7 +5,7 @@ import AdminShell from '@/app/admin/AdminShell'
 import Button from '@/app/components/Button'
 import Pagination from '@/app/components/Pagination'
 import Table, { type Column } from '@/app/components/Table'
-import { fmtDate, post, useApi, usd } from '../claims/ClaimsKit'
+import { fmtDate, post, useApi, usd } from '@/app/billing/ClaimsKit'
 
 interface Fee { id: string; cptCode: string; description: string | null; amount: number; updatedAt: string }
 interface ListResponse { items: Omit<Fee, 'id'>[]; total: number }

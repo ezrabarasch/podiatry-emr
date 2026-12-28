@@ -28,7 +28,7 @@ export default function SubmissionQueuePage() {
   }
 
   return (
-    <AdminShell>
+    <AdminShell billing>
       <div className="flex items-start justify-between mb-4">
         <div>
           <h2 className="text-2xl font-semibold text-text">Submission Queue</h2>

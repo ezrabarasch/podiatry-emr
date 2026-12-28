@@ -60,7 +60,7 @@ export default function ClaimDetailPage() {
 
   if (!c) {
     return (
-      <AdminShell>
+      <AdminShell billing>
         <ClaimsNav />
         <p className="text-sm text-text-muted">{loading ? 'Loading...' : error ?? 'Claim not found'}</p>
       </AdminShell>
@@ -73,15 +73,15 @@ export default function ClaimDetailPage() {
   const canVoid = !['FullPaidClosed', 'PartialPaidClosed', 'Void'].includes(st)
 
   return (
-    <AdminShell>
+    <AdminShell billing>
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
-          <Link href="/admin/billing/claims" className="text-xs text-text-muted hover:text-text">&larr; All claims</Link>
+          <Link href="/billing" className="text-xs text-text-muted hover:text-text">&larr; All claims</Link>
           <h2 className="text-2xl font-semibold text-text mt-1 flex items-center gap-3">{c.claimId} <ClaimStatusBadge status={st} /></h2>
           <p className="text-sm text-text-muted mt-0.5">
             {c.patient.name} - DOS {fmtDate(c.dos + 'T12:00:00')}
-            {c.parent && <> - resubmission of <Link className="text-primary" href={`/admin/billing/claims/${c.parent.id}`}>{c.parent.patientControlNumber}</Link></>}
-            {c.children.map(k => <span key={k.id}> - replaced by <Link className="text-primary" href={`/admin/billing/claims/${k.id}`}>{k.patientControlNumber}</Link> ({k.status})</span>)}
+            {c.parent && <> - resubmission of <Link className="text-primary" href={`/billing/${c.parent.id}`}>{c.parent.patientControlNumber}</Link></>}
+            {c.children.map(k => <span key={k.id}> - replaced by <Link className="text-primary" href={`/billing/${k.id}`}>{k.patientControlNumber}</Link> ({k.status})</span>)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

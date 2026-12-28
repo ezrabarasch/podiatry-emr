@@ -1,9 +1,10 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { useSession, signOut } from 'next-auth/react'
 import { useRouter, usePathname } from 'next/navigation'
 
-type Item = { label: string; href: string; match: (p: string) => boolean }
+type Item = { label: string; href: string; match: (p: string) => boolean; icon?: ReactNode }
 
 const CLINICAL: Item[] = [
   { label: 'Patients', href: '/dashboard', match: p => p === '/dashboard' || p.startsWith('/patients') },
@@ -16,8 +17,20 @@ const ADMIN: Item[] = [
   { label: 'Practices', href: '/admin/practices', match: p => p.startsWith('/admin/practices') },
   { label: 'Providers', href: '/admin/providers', match: p => p.startsWith('/admin/providers') },
   { label: 'Integrations', href: '/admin/integrations', match: p => p.startsWith('/admin/integrations') },
-  { label: 'Billing', href: '/admin/billing', match: p => p.startsWith('/admin/billing') },
+  { label: 'Fee Schedule', href: '/admin/billing/fee-schedule', match: p => p.startsWith('/admin/billing/fee-schedule') },
   { label: 'Sessions', href: '/admin/sessions', match: p => p.startsWith('/admin/sessions') },
+]
+
+// Billing is its own top-level item, outside the Clinical and Admin groups.
+const BILLING: Item[] = [
+  {
+    label: 'Billing', href: '/billing', match: p => p.startsWith('/billing'),
+    icon: (
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 mr-2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+      </svg>
+    ),
+  },
 ]
 
 const initials = (name?: string | null) =>
@@ -29,9 +42,9 @@ export default function SideNav() {
   const pathname = usePathname()
   const user = session?.user
 
-  const renderSection = (label: string, items: Item[]) => (
+  const renderSection = (label: string | null, items: Item[]) => (
     <div className="space-y-1">
-      <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-white/40">{label}</p>
+      {label && <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-white/40">{label}</p>}
       {items.map(item => {
         const active = item.match(pathname)
         return (
@@ -44,6 +57,7 @@ export default function SideNav() {
                 : 'border-transparent text-white/70 hover:bg-white/5 hover:text-white'
             }`}
           >
+            {item.icon}
             {item.label}
           </button>
         )
@@ -65,6 +79,7 @@ export default function SideNav() {
       {/* Menu */}
       <nav className="flex-1 px-2 py-2 space-y-6 overflow-y-auto">
         {renderSection('Clinical', CLINICAL)}
+        {user?.role === 'ADMIN' && renderSection(null, BILLING)}
         {user?.role === 'ADMIN' && renderSection('Admin', ADMIN)}
       </nav>
 

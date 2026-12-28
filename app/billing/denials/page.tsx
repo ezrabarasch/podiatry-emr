@@ -22,7 +22,7 @@ export default function DenialQueuePage() {
 
   const d = q.data
   return (
-    <AdminShell>
+    <AdminShell billing>
       <div className="mb-4">
         <h2 className="text-2xl font-semibold text-text">Denial Queue</h2>
         <p className="text-sm text-text-muted mt-0.5">Rejected (277CA, fix and resubmit) and Denied (835, appeal or write off) claims, grouped by reason.</p>

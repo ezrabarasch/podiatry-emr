@@ -43,7 +43,7 @@ export default function ClaimsListPage() {
   const input = 'px-2.5 py-1.5 rounded-lg border border-border bg-surface text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent'
 
   return (
-    <AdminShell>
+    <AdminShell billing>
       <div className="flex items-start justify-between mb-4">
         <div>
           <h2 className="text-2xl font-semibold text-text">Claims</h2>

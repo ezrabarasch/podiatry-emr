@@ -70,10 +70,10 @@ export async function post<T = Record<string, unknown>>(url: string, body: unkno
 // ── sub-navigation ───────────────────────────────────────────────────────────
 
 const VIEWS = [
-  { href: '/admin/billing/claims', label: 'Claims' },
-  { href: '/admin/billing/claims/aging', label: 'AR Aging' },
-  { href: '/admin/billing/claims/denials', label: 'Denial Queue' },
-  { href: '/admin/billing/claims/queue', label: 'Submission Queue' },
+  { href: '/billing', label: 'Claims' },
+  { href: '/billing/aging', label: 'AR Aging' },
+  { href: '/billing/denials', label: 'Denial Queue' },
+  { href: '/billing/queue', label: 'Submission Queue' },
 ]
 
 export function ClaimsNav() {
@@ -142,5 +142,5 @@ export function ClaimsTable({ rows, extra = [], select, empty }: {
     { key: 'status', label: 'Status', render: r => <ClaimStatusBadge status={r.status} /> },
     ...extra,
   ]
-  return <Table columns={cols} rows={rows} onRowClick={r => router.push(`/admin/billing/claims/${r.id}`)} empty={empty ?? 'No claims found.'} />
+  return <Table columns={cols} rows={rows} onRowClick={r => router.push(`/billing/${r.id}`)} empty={empty ?? 'No claims found.'} />
 }

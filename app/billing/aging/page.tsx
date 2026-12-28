@@ -17,7 +17,7 @@ export default function ArAgingPage() {
   const s = summary.data
 
   return (
-    <AdminShell>
+    <AdminShell billing>
       <div className="mb-4">
         <h2 className="text-2xl font-semibold text-text">AR Aging</h2>
         <p className="text-sm text-text-muted mt-0.5">Open claims by days since submission. Click a bucket to see its claims.</p>

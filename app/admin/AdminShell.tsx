@@ -11,8 +11,6 @@ const TABS = [
   { href: '/admin/facilities', label: 'Facilities' },
   { href: '/admin/practices', label: 'Practices' },
   { href: '/admin/integrations', label: 'Integrations' },
-  { href: '/admin/billing', label: 'Billing' },
-  { href: '/admin/billing/claims', label: 'Claims' },
   { href: '/admin/billing/fee-schedule', label: 'Fee Schedule' },
   { href: '/admin/careflow-rules', label: 'Careflow Rules' },
   { href: '/admin/sessions', label: 'Session Log' },
@@ -20,13 +18,13 @@ const TABS = [
 
 // Client-side guard for admin pages. The API routes are the authoritative
 // check; this is UX so non-admins never see the chrome.
-export default function AdminShell({ children }: { children: ReactNode }) {
+// `billing` is the Billing section: same admin guard, its own title, no Admin sub-links.
+export default function AdminShell({ children, billing = false }: { children: ReactNode; billing?: boolean }) {
   const { data: session, status } = useSession()
   const router = useRouter()
   const pathname = usePathname()
 
-  // Longest matching tab wins, so /admin/billing/claims does not also light up Billing.
-  const activeHref = TABS.filter(t => pathname.startsWith(t.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href
+  const activeHref = TABS.find(t => pathname.startsWith(t.href))?.href
 
   useEffect(() => {
     if (status === 'loading') return
@@ -44,8 +42,8 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <PageShell>
-      <h1 className="text-2xl font-semibold text-text mb-4">Admin</h1>
-      <div className="border-b border-border mb-6 flex gap-6">
+      <h1 className="text-2xl font-semibold text-text mb-4">{billing ? 'Billing Dashboard' : 'Admin'}</h1>
+      {!billing && <div className="border-b border-border mb-6 flex gap-6">
         {TABS.map(tab => (
           <button
             key={tab.href}
@@ -59,7 +57,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
             {tab.label}
           </button>
         ))}
-      </div>
+      </div>}
       {children}
     </PageShell>
   )
