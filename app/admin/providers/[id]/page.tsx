@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import AdminShell from '@/app/admin/AdminShell'
-import ProviderForm, { emptyProvider, type ProviderFormValues } from '../ProviderForm'
+import ProviderForm, { toProviderForm, type ProviderFormValues } from '../ProviderForm'
 
 export default function EditProviderPage() {
   const router = useRouter()
@@ -19,21 +19,7 @@ export default function EditProviderPage() {
       .then(r => r.json())
       .then(p => {
         setName(`${p.firstName ?? ''} ${p.lastName ?? ''}`.trim())
-        setInitial({
-          ...emptyProvider,
-          firstName: p.firstName ?? '',
-          lastName: p.lastName ?? '',
-          credentials: p.credentials ?? '',
-          email: p.email ?? '',
-          username: p.username ?? '',
-          npi: p.npi ?? '',
-          licenseNumber: p.licenseNumber ?? '',
-          specialty: p.specialty ?? '',
-          address: p.address ?? '',
-          phone: p.phone ?? '',
-          active: p.active ?? true,
-          practiceIds: Array.isArray(p.practices) ? p.practices.map((pr: { id: string }) => pr.id) : [],
-        })
+        setInitial(toProviderForm(p))
       })
   }, [id])
 

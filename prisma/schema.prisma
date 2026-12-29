@@ -181,18 +181,63 @@ model PracticeInsuranceGroupId {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// PROVIDERS — clinical identity (rendering provider). Logins live on users.
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Provider {
+  id            String   @id @default(uuid())
+  userId        String?  @unique // linked login
+  user          User?    @relation(fields: [userId], references: [id])
+  firstName     String
+  lastName      String
+  credentials   String?
+  npi           String?  @unique
+  licenseNumber String?
+  specialty     String?
+  taxonomyCode  String?  @db.VarChar(10) // individual provider taxonomy
+  address       String?
+  phone         String?
+  email         String?
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  visits        Visit[]
+  practices     ProviderPractice[]
+  insuranceIds  ProviderInsuranceId[]
+
+  @@map("providers")
+}
+
+// A provider's individual ID with a payer (rendering provider secondary identifier).
+model ProviderInsuranceId {
+  id          String   @id @default(cuid())
+  providerId  String
+  provider    Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  payerName   String
+  payerId     String?  // Stedi payer id
+  insuranceId String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([providerId, payerId])
+  @@map("provider_insurance_ids")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // PROVIDER <-> PRACTICE — many-to-many
 // ─────────────────────────────────────────────────────────────────────────────
 
 model ProviderPractice {
-  id         String   @id @default(uuid())
-  userId     String
+  id         String   @id @default(cuid())
+  providerId String
   practiceId String
+  createdAt  DateTime @default(now())
 
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider   Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
   practice   Practice @relation(fields: [practiceId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, practiceId])
+  @@unique([providerId, practiceId])
   @@map("provider_practices")
 }
 
@@ -212,7 +257,7 @@ model PracticeServiceType {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// USERS — providers, office staff, and admins
+// USERS — logins: providers, office staff, and admins
 // ─────────────────────────────────────────────────────────────────────────────
 
 model User {
@@ -221,14 +266,14 @@ model User {
   email               String?   // optional, NOT unique
   firstName           String
   lastName            String
-  credentials         String?   // e.g. DPM — providers only
+  credentials         String?   // e.g. DPM — copied from the provider record for the sidebar
   role                Role
   password            String    // bcrypt hashed
   failedLoginAttempts Int       @default(0)
   lockedAt            DateTime?
   lastLoginAt         DateTime?
   currentSessionToken String?   // single-device enforcement
-  npi                 String?
+  npi                 String?   // legacy: npi..phone now live on Provider
   licenseNumber       String?
   specialty           String?
   address             String?
@@ -237,10 +282,9 @@ model User {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  visits              Visit[]
+  provider            Provider?
   sessionLogs         SessionLog[]
   patientUploads      PatientUpload[]
-  practices           ProviderPractice[]
   claimEvents         ClaimEvent[]
   claimNotes          ClaimNote[]
 
@@ -430,7 +474,7 @@ model Visit {
   updatedAt      DateTime       @updatedAt
 
   patient        Patient        @relation(fields: [patientId], references: [id])
-  provider       User           @relation(fields: [providerId], references: [id])
+  provider       Provider       @relation(fields: [providerId], references: [id])
 
   emrImport      VisitEmrImport?
   fieldSelections VisitFieldSelection[]

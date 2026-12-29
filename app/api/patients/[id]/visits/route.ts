@@ -40,6 +40,12 @@ export async function POST(
   const { user, error } = await requireRole(['PROVIDER', 'ADMIN'])
   if (error) return error
 
+  // The visit's rendering provider is the logged-in user's own provider record.
+  const provider = await prisma.provider.findUnique({ where: { userId: user.id }, select: { id: true, active: true } })
+  if (!provider?.active) {
+    return NextResponse.json({ error: provider ? 'Your provider record is inactive' : 'No provider record linked to your account' }, { status: 403 })
+  }
+
   const { id } = await context.params
   const b = await req.json().catch(() => ({}))
   const careflowType = typeof b.careflowType === 'string' ? b.careflowType : ''
@@ -62,7 +68,7 @@ export async function POST(
   const visit = await prisma.visit.create({
     data: {
       patientId: patient.id,
-      providerId: user.id,
+      providerId: provider.id,
       visitDate: new Date(),
       visitType: null,
       facilityType: patient.facilityType,

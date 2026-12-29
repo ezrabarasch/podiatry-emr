@@ -12,7 +12,7 @@ interface AdminUser {
   email: string | null
   firstName: string
   lastName: string
-  credentials: string | null
+  provider: { id: string } | null
   role: string
   active: boolean
   lockedAt: string | null
@@ -58,7 +58,7 @@ export default function AdminUsersPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-2xl font-semibold text-slate-800">Users</h2>
-          <p className="text-sm text-slate-500 mt-0.5">Manage providers, office staff, and admins</p>
+          <p className="text-sm text-slate-500 mt-0.5">Manage office staff and admins. Provider logins are managed from Providers.</p>
         </div>
         <Button size="lg" onClick={() => router.push('/admin/users/new')}>+ New User</Button>
       </div>
@@ -72,7 +72,7 @@ export default function AdminUsersPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50">
-                {['Username', 'Name', 'Role', 'Credentials', 'Status', 'Last Login', ''].map((h, i) => (
+                {['Username', 'Name', 'Role', 'Status', 'Last Login', ''].map((h, i) => (
                   <th key={i} className="text-left px-5 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide">{h}</th>
                 ))}
               </tr>
@@ -81,16 +81,26 @@ export default function AdminUsersPage() {
               {users.map(u => {
                 const badge = statusBadge(u)
                 return (
-                  <tr key={u.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+                  <tr key={u.id} className={`border-b border-slate-100 hover:bg-slate-50 transition-colors ${u.role === 'PROVIDER' ? 'bg-slate-50/60 [&>td]:text-slate-400' : ''}`}>
                     <td className="px-5 py-4 text-sm font-medium text-slate-800">{u.username}</td>
                     <td className="px-5 py-4 text-sm text-slate-600">{u.lastName}, {u.firstName}</td>
                     <td className="px-5 py-4 text-sm text-slate-600">{u.role}</td>
-                    <td className="px-5 py-4 text-sm text-slate-600">{u.credentials ?? '—'}</td>
                     <td className="px-5 py-4">
                       <Badge variant={badge.variant} label={badge.label} />
                     </td>
                     <td className="px-5 py-4 text-sm text-slate-600">{fmt(u.lastLoginAt)}</td>
                     <td className="px-5 py-4 text-right whitespace-nowrap">
+                      {u.role === 'PROVIDER' ? (
+                        <>
+                          {u.lockedAt && (
+                            <button onClick={() => router.push(`/admin/users/${u.id}`)} className="text-sm text-red-600 hover:text-red-800 font-medium mr-4">Unlock</button>
+                          )}
+                          <button onClick={() => router.push(u.provider ? `/admin/providers/${u.provider.id}` : '/admin/providers')} className="text-sm text-blue-600 hover:text-blue-800 font-medium">
+                            Managed from Providers
+                          </button>
+                        </>
+                      ) : (
+                        <>
                       <button
                         onClick={() => router.push(`/admin/users/${u.id}`)}
                         className="text-sm text-blue-600 hover:text-blue-800 font-medium mr-4"
@@ -103,6 +113,8 @@ export default function AdminUsersPage() {
                       >
                         {u.active ? 'Deactivate' : 'Activate'}
                       </button>
+                        </>
+                      )}
                     </td>
                   </tr>
                 )

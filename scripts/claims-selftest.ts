@@ -5,7 +5,7 @@ import { createHmac } from 'node:crypto'
 import { claimDelayDays, formatZip, parseContacts, parsePracticeIds, parsePreferences, serviceTypesOf, ZIP_PLUS4 } from '../lib/facility'
 import { parseFacilityBilling } from '../lib/facility-billing'
 import { pickBillingPractice, buildClaim, deriveModifiers, effectivePos, generatePatientControlNumberFrom, parseAddress, scrubClaim, ymdInTz, type ClaimContext } from '../lib/claims'
-import { formatTin, isValidNpi, parseInsuranceGroupIds, parsePracticeFields } from '../lib/practice'
+import { formatTin, isValidNpi, parseInsuranceGroupIds, parseInsuranceIds, parsePracticeFields, parseTaxonomy } from '../lib/practice'
 import { normalizeFee, parseFeeCsv } from '../lib/fee-schedule'
 import { computeEraOutcome, outcomeOf, parse277Report, parseEraReport, parseX12Statuses, verifyStediSignature } from '../lib/claims-stedi'
 
@@ -256,5 +256,23 @@ assert.ok('error' in parseInsuranceGroupIds([{ payerName: 'A', payerId: 'x1', gr
 fails(c => { c.practice!.groupNpi = null }, /Group NPI/)
 fails(c => { c.practice!.groupNpi = '1234567890' }, /Group NPI/)
 fails(c => { c.practice!.address = '200 Ocean Dr, Miami Beach, FL 33139' }, /nine digits/)
+
+// ── provider taxonomy + insurance IDs ──
+{
+  const rendering = (mut: (c: ClaimContext) => void) => { const c = base(); mut(c); return (buildClaim(c).payload as any).claimInformation.serviceLines[0].renderingProvider } // eslint-disable-line @typescript-eslint/no-explicit-any
+  assert.equal(rendering(c => { c.provider.taxonomyCode = '213ES0103X'; c.practice!.taxonomyCode = '193200000X' }).taxonomyCode, '213ES0103X')
+  assert.equal(rendering(c => { c.practice!.taxonomyCode = '193200000X' }).taxonomyCode, '193200000X')
+  assert.equal(rendering(() => {}).taxonomyCode, '213E00000X')
+  assert.equal(rendering(c => { c.provider.insuranceIds = [{ payerName: 'x', payerId: 'CMS', insuranceId: 'P-1' }] }).commercialNumber, 'P-1')
+  assert.equal(rendering(c => { c.provider.insuranceIds = [{ payerName: 'medicare', payerId: null, insuranceId: 'P-2' }] }).commercialNumber, 'P-2')
+  assert.equal(rendering(c => { c.provider.insuranceIds = [{ payerName: 'Medicare', payerId: '87726', insuranceId: 'P-3' }] }).commercialNumber, undefined)
+  assert.equal('commercialNumber' in rendering(() => {}), false)
+}
+assert.deepEqual(parseInsuranceIds([{ payerName: ' Molina ', payerId: 'abc', insuranceId: ' 7 ' }]), { data: [{ payerName: 'Molina', payerId: 'ABC', insuranceId: '7' }] })
+assert.ok('error' in parseInsuranceIds([{ payerName: 'Molina', insuranceId: ' ' }]))
+assert.deepEqual(parseTaxonomy(' 213e00000x '), { code: '213E00000X', error: null })
+assert.deepEqual(parseTaxonomy(''), { code: null, error: null })
+assert.ok(parseTaxonomy('213E').error)
+assert.ok(parseTaxonomy('213E00000X1').error)
 
 console.log('claims selftest: all assertions passed')

@@ -46,7 +46,7 @@ export async function GET(req: Request) {
     prisma.visit.groupBy({ by: ['providerId'] }),
   ])
 
-  const providers = await prisma.user.findMany({
+  const providers = await prisma.provider.findMany({
     where: { id: { in: providerIds.map(p => p.providerId) } },
     select: { id: true, firstName: true, lastName: true, credentials: true },
     orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],

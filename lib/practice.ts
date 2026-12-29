@@ -53,24 +53,34 @@ export function parsePracticeFields(b: object, partial: boolean) {
   return { data, errors }
 }
 
-export interface GroupIdInput { payerName: string; payerId: string | null; groupId: string }
+/** Optional on a provider; same shape rule as the practice's group taxonomy. */
+export function parseTaxonomy(v: unknown) {
+  const code = typeof v === 'string' ? v.trim().toUpperCase() : ''
+  return { code: code || null, error: RULES.taxonomyCode(code) }
+}
 
-export function parseInsuranceGroupIds(v: unknown): { data: GroupIdInput[] } | { error: string } {
-  if (!Array.isArray(v)) return { error: 'Insurance group IDs must be a list' }
-  const data: GroupIdInput[] = []
+export type PayerRow<K extends string> = { payerName: string; payerId: string | null } & Record<K, string>
+
+/** Rows of "this payer knows us as this ID": payer name and ID required, one row per payer. */
+function parsePayerRows<K extends string>(v: unknown, idKey: K, idLabel: string): { data: PayerRow<K>[] } | { error: string } {
+  if (!Array.isArray(v)) return { error: `Insurance ${idLabel}s must be a list` }
+  const data: PayerRow<K>[] = []
   const seen = new Set<string>()
   for (const [i, raw] of v.entries()) {
     const o = (raw ?? {}) as Record<string, unknown>
     const s = (k: string) => (typeof o[k] === 'string' ? (o[k] as string).trim() : '')
     const payerName = s('payerName')
     const payerId = s('payerId').toUpperCase() || null
-    const groupId = s('groupId')
+    const id = s(idKey)
     if (!payerName) return { error: `Insurance row ${i + 1}: enter the payer name` }
-    if (!groupId) return { error: `Insurance row ${i + 1}: enter the group ID` }
+    if (!id) return { error: `Insurance row ${i + 1}: enter the ${idLabel}` }
     const key = payerId ? `id:${payerId}` : `name:${payerName.toLowerCase()}`
     if (seen.has(key)) return { error: `Insurance row ${i + 1}: that payer is already listed` }
     seen.add(key)
-    data.push({ payerName, payerId, groupId })
+    data.push({ payerName, payerId, [idKey]: id } as PayerRow<K>)
   }
   return { data }
 }
+
+export const parseInsuranceGroupIds = (v: unknown) => parsePayerRows(v, 'groupId', 'group ID')
+export const parseInsuranceIds = (v: unknown) => parsePayerRows(v, 'insuranceId', 'insurance ID')

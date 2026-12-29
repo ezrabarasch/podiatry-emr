@@ -13,7 +13,7 @@ interface EditUser {
   email: string | null
   firstName: string
   lastName: string
-  credentials: string | null
+  provider: { id: string } | null
   role: string
   active: boolean
   lockedAt: string | null
@@ -24,7 +24,7 @@ export default function EditUserPage() {
   const { id } = useParams() as { id: string }
 
   const [user, setUser] = useState<EditUser | null>(null)
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', credentials: '', role: 'PROVIDER', active: true, password: '' })
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', role: 'OFFICE', active: true, password: '' })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -36,7 +36,7 @@ export default function EditUserPage() {
         setUser(u)
         setForm({
           firstName: u.firstName, lastName: u.lastName, email: u.email ?? '',
-          credentials: u.credentials ?? '', role: u.role, active: u.active, password: '',
+          role: u.role, active: u.active, password: '',
         })
         setLoading(false)
       })
@@ -52,7 +52,7 @@ export default function EditUserPage() {
     setSaving(true)
     const body: Record<string, unknown> = {
       firstName: form.firstName, lastName: form.lastName, email: form.email,
-      credentials: form.credentials, role: form.role, active: form.active,
+      role: form.role, active: form.active,
     }
     if (form.password) body.password = form.password
     const res = await fetch(`/api/admin/users/${id}`, {
@@ -76,6 +76,36 @@ export default function EditUserPage() {
 
   if (loading || !user) {
     return <AdminShell><p className="text-slate-400 text-sm">Loading user...</p></AdminShell>
+  }
+
+  // Provider logins are read-only here; unlocking is the one thing Providers does not do.
+  if (user.role === 'PROVIDER') {
+    return (
+      <AdminShell>
+        <div className="mb-6">
+          <button onClick={() => router.push('/admin/users')} className="text-sm text-slate-500 hover:text-slate-800">← Back to users</button>
+          <h2 className="text-2xl font-semibold text-slate-800 mt-2">{user.username}</h2>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 p-6 max-w-lg space-y-4">
+          {user.lockedAt && (
+            <div className="flex items-center justify-between bg-red-50 border border-red-200 rounded-lg px-4 py-3">
+              <span className="text-sm text-red-700">Account is locked.</span>
+              <button onClick={unlock} className="text-sm font-medium text-red-700 hover:text-red-900 underline">Unlock</button>
+            </div>
+          )}
+          <dl className="grid grid-cols-2 gap-4 text-sm">
+            <div><dt className="text-slate-500">Name</dt><dd className="text-slate-800">{user.firstName} {user.lastName}</dd></div>
+            <div><dt className="text-slate-500">Role</dt><dd className="text-slate-800">{user.role}</dd></div>
+            <div><dt className="text-slate-500">Email</dt><dd className="text-slate-800">{user.email ?? '—'}</dd></div>
+            <div><dt className="text-slate-500">Status</dt><dd className="text-slate-800">{user.active ? 'Active' : 'Inactive'}</dd></div>
+          </dl>
+          <p className="text-sm text-slate-500">
+            Manage this user from{' '}
+            <button onClick={() => router.push(user.provider ? `/admin/providers/${user.provider.id}` : '/admin/providers')} className="text-blue-600 hover:text-blue-800 font-medium underline">Providers</button>.
+          </p>
+        </div>
+      </AdminShell>
+    )
   }
 
   return (
@@ -107,19 +137,12 @@ export default function EditUserPage() {
           <label className={labelCls}>Email <span className="text-slate-400">(optional)</span></label>
           <input className={inputCls} type="email" value={form.email} onChange={set('email')} />
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className={labelCls}>Credentials <span className="text-slate-400">(optional)</span></label>
-            <input className={inputCls} value={form.credentials} onChange={set('credentials')} placeholder="DPM" />
-          </div>
-          <div>
-            <label className={labelCls}>Role</label>
-            <select className={inputCls} value={form.role} onChange={set('role')}>
-              <option value="PROVIDER">Provider</option>
-              <option value="OFFICE">Office</option>
-              <option value="ADMIN">Admin</option>
-            </select>
-          </div>
+        <div>
+          <label className={labelCls}>Role</label>
+          <select className={inputCls} value={form.role} onChange={set('role')}>
+            <option value="OFFICE">Office</option>
+            <option value="ADMIN">Admin</option>
+          </select>
         </div>
         <div>
           <label className={labelCls}>Reset password <span className="text-slate-400">(leave blank to keep current)</span></label>

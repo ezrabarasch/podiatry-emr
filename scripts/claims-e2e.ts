@@ -24,8 +24,10 @@ async function main() {
   step('fixture')
   const practice = await db.practice.create({ data: { name: 'Scratch Podiatry', tin: '123456789', groupNpi: '1234567893', addressLine1: '1 Practice Way', city: 'Hartford', state: 'CT', zip: '06103-1234', phone: '2035550100' } })
   const facility = await db.facility.create({ data: { name: 'Scratch SNF', facilityType: 'SNF', posCode: '31', npi: '1234567893', address: '100 Main St, Milford, CT 06460', practices: { create: { practiceId: practice.id } } } })
-  const provider = await db.user.create({ data: { username: `e2e-prov-${Date.now()}`, firstName: 'Pat', lastName: 'Foot', credentials: 'DPM', role: 'PROVIDER', password: 'x', npi: '1234567893', phone: '2035550101' } })
-  actor.id = provider.id
+  const login = await db.user.create({ data: { username: `e2e-prov-${Date.now()}`, firstName: 'Pat', lastName: 'Foot', credentials: 'DPM', role: 'PROVIDER', password: 'x' } })
+  // npi is unique across providers, so a second run reuses the row.
+  const provider = await db.provider.upsert({ where: { npi: '1234567893' }, update: {}, create: { userId: login.id, firstName: 'Pat', lastName: 'Foot', credentials: 'DPM', npi: '1234567893', phone: '2035550101' } })
+  actor.id = login.id
   const patient = await db.patient.create({ data: { facilityId: facility.id, firstName: 'Test', lastName: 'Patient', dob: new Date('1940-03-02T12:00:00Z'), facilityType: 'SNF', gender: 'F' } })
   await db.patientCoverage.create({ data: { patientId: patient.id, payerName: 'UnitedHealthcare', payerType: 'COMMERCIAL', memberId: 'U1234567890', isPrimary: true } })
   // Medicare (CMS) is not enabled for 837P on the Stedi account yet, so the live submit uses a payer that is (UnitedHealthcare).
@@ -42,10 +44,10 @@ async function main() {
   }
 
   step('generate (3 signed visits -> 3 Ready claims; second run is a no-op)')
-  const g = await generateClaims(db, provider.id)
+  const g = await generateClaims(db, actor.id)
   console.log(g)
   assert.equal(g.generated, 3); assert.equal(g.ready, 3); assert.equal(g.failed, 0)
-  assert.equal((await generateClaims(db, provider.id)).generated, 0)
+  assert.equal((await generateClaims(db, actor.id)).generated, 0)
   const claims = await db.claim.findMany({ orderBy: { patientControlNumber: 'asc' } })
   assert.ok(claims.every(c => c.status === 'Ready' && c.patientControlNumber.length <= 20 && /^QMD-\d{4}-\d{4}$/.test(c.patientControlNumber)))
   assert.equal(Number(claims[0].totalCharges), 85)

@@ -10,7 +10,7 @@ const labelCls = 'block text-sm font-medium text-slate-700 mb-1'
 export default function NewUserPage() {
   const router = useRouter()
   const [form, setForm] = useState({
-    username: '', email: '', firstName: '', lastName: '', credentials: '', role: 'PROVIDER', password: '',
+    username: '', email: '', firstName: '', lastName: '', role: 'OFFICE', password: '',
   })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -63,19 +63,13 @@ export default function NewUserPage() {
           <label className={labelCls}>Email <span className="text-slate-400">(optional)</span></label>
           <input className={inputCls} type="email" value={form.email} onChange={set('email')} />
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className={labelCls}>Credentials <span className="text-slate-400">(optional)</span></label>
-            <input className={inputCls} value={form.credentials} onChange={set('credentials')} placeholder="DPM" />
-          </div>
-          <div>
-            <label className={labelCls}>Role</label>
-            <select className={inputCls} value={form.role} onChange={set('role')}>
-              <option value="PROVIDER">Provider</option>
-              <option value="OFFICE">Office</option>
-              <option value="ADMIN">Admin</option>
-            </select>
-          </div>
+        <div>
+          <label className={labelCls}>Role</label>
+          <select className={inputCls} value={form.role} onChange={set('role')}>
+            <option value="OFFICE">Office</option>
+            <option value="ADMIN">Admin</option>
+          </select>
+          <p className="text-xs text-slate-400 mt-1">Providers are created from the Providers panel.</p>
         </div>
         <div>
           <label className={labelCls}>Password <span className="text-red-500">*</span></label>

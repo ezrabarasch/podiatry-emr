@@ -1,24 +1,15 @@
 import { NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
-import { Prisma, Role } from '@prisma/client'
+import { Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { requireRole } from '@/lib/auth'
-
-const trimOrNull = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
-
-// Fields safe to return to the client (never the password hash).
-const publicSelect = {
-  id: true, username: true, email: true, firstName: true, lastName: true,
-  credentials: true, active: true, npi: true, licenseNumber: true, specialty: true,
-  address: true, phone: true, createdAt: true,
-} satisfies Prisma.UserSelect
+import { parseProviderFields, providerWriteError, trimOrNull } from '@/lib/provider'
 
 export async function GET() {
   const { error } = await requireRole(['ADMIN'])
   if (error) return error
 
-  const providers = await prisma.user.findMany({
-    where: { role: Role.PROVIDER },
+  const providers = await prisma.provider.findMany({
     select: {
       id: true, firstName: true, lastName: true, credentials: true, npi: true, specialty: true, active: true,
       _count: { select: { practices: true } },
@@ -31,51 +22,48 @@ export async function GET() {
   )
 }
 
+// Creates the provider and its PROVIDER login together (one nested write, so atomic).
 export async function POST(req: Request) {
   const { error } = await requireRole(['ADMIN'])
   if (error) return error
 
   const b = await req.json()
-  const { username, firstName, lastName, password } = b
-  if (!username || !firstName || !lastName || !password) {
+  const username = trimOrNull(b.username)
+  if (!username || !trimOrNull(b.firstName) || !trimOrNull(b.lastName) || !b.password) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
   }
-
-  const practiceIds = (Array.isArray(b.practiceIds) ? [...new Set(b.practiceIds)] : []) as string[]
+  const parsed = parseProviderFields(b)
+  if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 })
+  const { data, insuranceIds = [], practiceIds = [] } = parsed
+  const firstName = data.firstName!
+  const lastName = data.lastName!
 
   try {
-    const provider = await prisma.$transaction(async tx => {
-      const created = await tx.user.create({
-        data: {
-          username: username.trim(),
-          email: trimOrNull(b.email),
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-          credentials: trimOrNull(b.credentials),
-          role: Role.PROVIDER,
-          password: await bcrypt.hash(password, 12),
-          npi: trimOrNull(b.npi),
-          licenseNumber: trimOrNull(b.licenseNumber),
-          specialty: trimOrNull(b.specialty),
-          address: trimOrNull(b.address),
-          phone: trimOrNull(b.phone),
-          ...(b.active !== undefined ? { active: !!b.active } : {}),
+    const provider = await prisma.provider.create({
+      data: {
+        ...data,
+        firstName,
+        lastName,
+        user: {
+          create: {
+            username,
+            password: await bcrypt.hash(b.password, 12),
+            role: Role.PROVIDER,
+            firstName,
+            lastName,
+            email: data.email,
+            credentials: data.credentials, // copy: the sidebar reads it from the login
+            active: data.active,
+          },
         },
-        select: publicSelect,
-      })
-      if (practiceIds.length) {
-        await tx.providerPractice.createMany({
-          data: practiceIds.map(practiceId => ({ userId: created.id, practiceId })),
-        })
-      }
-      return created
+        insuranceIds: { create: insuranceIds },
+        practices: { create: practiceIds.map(practiceId => ({ practice: { connect: { id: practiceId } } })) },
+      },
+      select: { id: true, userId: true },
     })
     return NextResponse.json(provider)
   } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError) {
-      if (e.code === 'P2002') return NextResponse.json({ error: 'Username already taken' }, { status: 409 })
-      if (e.code === 'P2003') return NextResponse.json({ error: 'Invalid practice' }, { status: 400 })
-    }
-    throw e
+    const { error: message, status } = providerWriteError(e)
+    return NextResponse.json({ error: message }, { status })
   }
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { FormTabs, PayerRows } from '@/app/admin/PayerRows'
 import { CAREFLOW_SECTIONS } from '@/lib/careflow/sections'
 import { formatZip } from '@/lib/facility'
 import { US_STATES, formatTin, parseInsuranceGroupIds, parsePracticeFields, type PracticeField } from '@/lib/practice'
@@ -59,12 +60,6 @@ export default function PracticeForm({
   const set = (k: keyof Omit<PracticeFormValues, 'active' | 'serviceTypes' | 'insuranceGroupIds'>, mask: (v: string) => string = v => v) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm(f => ({ ...f, [k]: mask(e.target.value) }))
 
-  const setRow = (key: string, patch: Partial<GroupIdRow>) =>
-    setForm(f => ({ ...f, insuranceGroupIds: f.insuranceGroupIds.map(r => (r.key === key ? { ...r, ...patch } : r)) }))
-  const addRow = () =>
-    setForm(f => ({ ...f, insuranceGroupIds: [...f.insuranceGroupIds, { key: crypto.randomUUID(), payerName: '', payerId: '', groupId: '' }] }))
-  const removeRow = (key: string) => setForm(f => ({ ...f, insuranceGroupIds: f.insuranceGroupIds.filter(r => r.key !== key) }))
-
   const { errors } = parsePracticeFields(form, false)
   const groupIds = parseInsuranceGroupIds(form.insuranceGroupIds)
   const rowError = 'error' in groupIds ? groupIds.error : ''
@@ -88,20 +83,7 @@ export default function PracticeForm({
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-6 max-w-2xl space-y-4">
-      <div role="tablist" className="flex gap-6 border-b border-slate-200">
-        {([['general', 'General'], ['insurance', 'Insurance Group IDs']] as const).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={`-mb-px border-b-2 pb-2 text-sm font-medium ${tab === key ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <FormTabs tabs={[['general', 'General'], ['insurance', 'Insurance Group IDs']] as const} active={tab} onChange={setTab} />
 
       {tab === 'general' && (
         <>
@@ -199,39 +181,13 @@ export default function PracticeForm({
       )}
 
       {tab === 'insurance' && (
-        <div>
-          {form.insuranceGroupIds.length === 0 ? (
-            <p className="text-sm text-slate-400 mb-3">No insurance group IDs yet.</p>
-          ) : (
-            <table className="w-full table-fixed mb-3">
-              <thead>
-                <tr className="text-left text-xs font-medium text-slate-500 uppercase tracking-wide">
-                  <th className="w-[40%] pr-2 pb-2">Payer Name</th>
-                  <th className="w-[24%] pr-2 pb-2">Payer ID</th>
-                  <th className="w-[29%] pr-2 pb-2">Group ID</th>
-                  <th className="w-[7%] pb-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {form.insuranceGroupIds.map((r, i) => (
-                  <tr key={r.key}>
-                    {(['payerName', 'payerId', 'groupId'] as const).map(field => (
-                      <td key={field} className="pr-2 pb-2">
-                        <input aria-label={`Insurance ${i + 1} ${field}`} className={inputCls} value={r[field]} onChange={e => setRow(r.key, { [field]: e.target.value })} />
-                      </td>
-                    ))}
-                    <td className="pb-2 text-right">
-                      <button type="button" onClick={() => removeRow(r.key)} title="Remove row" aria-label={`Remove insurance row ${i + 1}`} className="text-lg leading-none text-red-600 hover:text-red-800">×</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          <button type="button" onClick={addRow} className="text-sm font-medium text-blue-600 hover:text-blue-800">+ Add payer</button>
-          <p className="text-xs text-slate-400 mt-2">Sent on claims to the matching payer. Matched by Payer ID, or by name when the ID is blank.</p>
-          {attempted && rowError && <p className="text-xs text-red-600 mt-2">{rowError}</p>}
-        </div>
+        <PayerRows
+          rows={form.insuranceGroupIds}
+          idKey="groupId"
+          idLabel="Group ID"
+          onChange={insuranceGroupIds => setForm(f => ({ ...f, insuranceGroupIds }))}
+          error={attempted ? rowError : ''}
+        />
       )}
 
       {error && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>}

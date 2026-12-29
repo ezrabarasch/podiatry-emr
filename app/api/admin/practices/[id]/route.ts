@@ -19,7 +19,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
       facilities: { select: { facility: { select: { id: true, name: true } } } },
       providers: {
         include: {
-          user: {
+          provider: {
             select: {
               id: true, firstName: true, lastName: true, credentials: true,
               npi: true, specialty: true, active: true,
@@ -37,7 +37,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     ...rest,
     facilities: facilities.map(l => l.facility),
     serviceTypes: serviceTypes.map(st => st.careflowType),
-    providers: providers.map(({ user: { _count, ...u } }) => ({ ...u, practiceCount: _count.practices })),
+    providers: providers.map(({ provider: { _count, ...p } }) => ({ ...p, practiceCount: _count.practices })),
   })
 }
 

@@ -6,7 +6,7 @@ import AdminShell from '@/app/admin/AdminShell'
 import Badge from '@/app/components/Badge'
 import Button from '@/app/components/Button'
 import PracticeForm, { emptyPractice, type PracticeFormValues } from '../PracticeForm'
-import ProviderForm, { emptyProvider, type ProviderFormValues } from '../../providers/ProviderForm'
+import ProviderForm, { emptyProvider, toProviderForm, type ProviderFormValues } from '../../providers/ProviderForm'
 
 interface PracticeProvider {
   id: string
@@ -127,21 +127,7 @@ export default function EditPracticePage() {
     const p = await res.json()
     setModalMode('edit')
     setModalEditingId(providerId)
-    setModalInitial({
-      ...emptyProvider,
-      firstName: p.firstName ?? '',
-      lastName: p.lastName ?? '',
-      credentials: p.credentials ?? '',
-      email: p.email ?? '',
-      username: p.username ?? '',
-      npi: p.npi ?? '',
-      licenseNumber: p.licenseNumber ?? '',
-      specialty: p.specialty ?? '',
-      address: p.address ?? '',
-      phone: p.phone ?? '',
-      active: p.active ?? true,
-      practiceIds: Array.isArray(p.practices) ? p.practices.map((pr: { id: string }) => pr.id) : [],
-    })
+    setModalInitial(toProviderForm(p))
     setModalOpen(true)
   }
 

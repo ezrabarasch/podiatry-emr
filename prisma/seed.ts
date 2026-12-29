@@ -22,7 +22,7 @@ async function main() {
 
   for (const u of seedUsers) {
     const password = await bcrypt.hash(u.password, 12)
-    await prisma.user.upsert({
+    const user = await prisma.user.upsert({
       where: { username: u.username },
       update: {},
       create: {
@@ -34,6 +34,13 @@ async function main() {
         password,
       },
     })
+    if (u.role === 'PROVIDER') {
+      await prisma.provider.upsert({
+        where: { userId: user.id },
+        update: {},
+        create: { userId: user.id, firstName: u.firstName, lastName: u.lastName, credentials: u.credentials },
+      })
+    }
   }
   console.log(`✓ ${seedUsers.length} users seeded (admin/provider/office)`)
 

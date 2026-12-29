@@ -59,7 +59,7 @@ export async function nextPatientControlNumber(db: Db): Promise<string> {
 export async function loadClaimContext(db: Db, visitId: string, patientControlNumber: string): Promise<ClaimContext | null> {
   const visit = await db.visit.findUnique({
     where: { id: visitId },
-    include: { note: true, provider: { include: { practices: true } }, patient: { include: { facility: { include: { practices: { include: { practice: { include: { insuranceGroupIds: true } } } } } }, coverages: true } } },
+    include: { note: true, provider: { include: { practices: true, insuranceIds: true } }, patient: { include: { facility: { include: { practices: { include: { practice: { include: { insuranceGroupIds: true } } } } } }, coverages: true } } },
   })
   if (!visit) return null
   const p = visit.patient
@@ -72,7 +72,7 @@ export async function loadClaimContext(db: Db, visitId: string, patientControlNu
     visit: { id: visit.id, visitDate: visit.visitDate, note: visit.note ? { cptCodes: visit.note.cptCodes, diagnoses: visit.note.diagnoses } : null },
     patient: { firstName: p.firstName, lastName: p.lastName, dob: p.dob, gender: p.gender, addr: p },
     coverage: cov ? { payerName: cov.payerName, payerType: cov.payerType, memberId: cov.memberId, groupId: cov.groupId } : null,
-    provider: { firstName: visit.provider.firstName, lastName: visit.provider.lastName, credentials: visit.provider.credentials, npi: visit.provider.npi, phone: visit.provider.phone },
+    provider: { firstName: visit.provider.firstName, lastName: visit.provider.lastName, credentials: visit.provider.credentials, npi: visit.provider.npi, phone: visit.provider.phone, taxonomyCode: visit.provider.taxonomyCode, insuranceIds: visit.provider.insuranceIds },
     facility: { name: p.facility.name, facilityType: p.facility.facilityType, address: p.facility.address, npi: p.facility.npi, posCode: p.facility.posCode, addr: p.facility },
     practice: practice ? {
       name: practice.name, tin: practice.tin, groupNpi: practice.groupNpi, address: practice.address, phone: practice.phone,

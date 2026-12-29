@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { Prisma, Role } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { requireRole } from '@/lib/auth'
 
@@ -16,14 +16,11 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   const practice = await prisma.practice.findUnique({ where: { id } })
   if (!practice) return NextResponse.json({ error: 'Practice not found' }, { status: 404 })
 
-  const provider = await prisma.user.findUnique({ where: { id: providerId } })
+  const provider = await prisma.provider.findUnique({ where: { id: providerId }, select: { id: true } })
   if (!provider) return NextResponse.json({ error: 'Provider not found' }, { status: 404 })
-  if (provider.role !== Role.PROVIDER) {
-    return NextResponse.json({ error: 'User is not a provider' }, { status: 400 })
-  }
 
   try {
-    await prisma.providerPractice.create({ data: { userId: providerId, practiceId: id } })
+    await prisma.providerPractice.create({ data: { providerId, practiceId: id } })
     return NextResponse.json({ ok: true })
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError) {

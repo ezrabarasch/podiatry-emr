@@ -19,7 +19,11 @@ export interface ClaimVisit { id: string; visitDate: Date; note: { cptCodes: unk
 export interface AddrFields { addressLine1?: string | null; addressLine2?: string | null; city?: string | null; state?: string | null; zipCode?: string | null }
 export interface ClaimPatient { firstName: string; lastName: string; dob: Date; gender: string | null; addr?: AddrFields }
 export interface ClaimCoverage { payerName: string; payerType: PayerKind; memberId: string | null; groupId: string | null }
-export interface ClaimProvider { firstName: string; lastName: string; credentials: string | null; npi: string | null; phone: string | null }
+export interface ClaimProviderId { payerName: string; payerId: string | null; insuranceId: string }
+export interface ClaimProvider {
+  firstName: string; lastName: string; credentials: string | null; npi: string | null; phone: string | null
+  taxonomyCode?: string | null; insuranceIds?: ClaimProviderId[]
+}
 export interface ClaimFacility { name: string; facilityType: string; address: string | null; npi: string | null; posCode: string | null; addr?: AddrFields }
 export interface ClaimGroupId { payerName: string; payerId: string | null; groupId: string }
 export interface ClaimPractice {
@@ -123,11 +127,11 @@ export function pickBillingPractice<T extends { id: string }>(practices: T[], pr
   return mine.length === 1 ? mine[0] : null
 }
 
-/** The practice's group ID with this payer: by Stedi payer ID, else by name among rows saved without one. */
-export function findGroupId(rows: ClaimGroupId[], payerId: string | null, payerName: string): string | undefined {
+/** The row for this payer: by Stedi payer ID, else by name among rows saved without one. */
+export function findPayerRow<T extends { payerName: string; payerId: string | null }>(rows: T[], payerId: string | null, payerName: string): T | undefined {
   const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
   const byId = payerId ? rows.find(r => r.payerId?.toUpperCase() === payerId.toUpperCase()) : undefined
-  return (byId ?? rows.find(r => !r.payerId && norm(r.payerName) === norm(payerName)))?.groupId
+  return byId ?? rows.find(r => !r.payerId && norm(r.payerName) === norm(payerName))
 }
 
 /** The effective place of service: the facility's own code, else the default for its type. */
@@ -197,6 +201,9 @@ export function buildClaim(ctx: ClaimContext): ClaimDraft {
   const tin = digits(practice?.tin)
   const billingNpi = practice?.groupNpi?.trim() ?? '' // never the provider's own NPI: scrub fails without a group NPI
   const taxonomy = (provider.credentials ?? '').toUpperCase().includes('DPM') ? '213E00000X' : undefined
+  // Rendering provider: their own code, else the practice's group code, else the DPM default.
+  const renderingTaxonomy = provider.taxonomyCode?.trim() || practice?.taxonomyCode?.trim() || taxonomy
+  const renderingId = coverage ? findPayerRow(provider.insuranceIds ?? [], ctx.payerId, coverage.payerName)?.insuranceId : undefined
   const gender = (patient.gender ?? '').trim().charAt(0).toUpperCase()
   const payerKind: PayerKind = coverage?.payerType ?? 'OTHER'
   const addr = (a: ClaimAddress | null) => a ? { address1: a.address1, address2: a.address2, city: a.city, state: a.state, postalCode: a.postalCode } : undefined
@@ -227,7 +234,7 @@ export function buildClaim(ctx: ClaimContext): ClaimDraft {
       npi: billingNpi,
       employerId: tin,
       taxonomyCode: practice?.taxonomyCode?.trim() || taxonomy,
-      commercialNumber: coverage ? findGroupId(practice?.insuranceGroupIds ?? [], ctx.payerId, coverage.payerName) : undefined,
+      commercialNumber: coverage ? findPayerRow(practice?.insuranceGroupIds ?? [], ctx.payerId, coverage.payerName)?.groupId : undefined,
       organizationName: practice?.name ?? '',
       address: addr(prAddr),
       contactInformation: { name: practice?.name ?? '', phoneNumber: digits(practice?.phone) || undefined },
@@ -263,7 +270,8 @@ export function buildClaim(ctx: ClaimContext): ClaimDraft {
           npi: provider.npi ?? '',
           firstName: provider.firstName,
           lastName: provider.lastName,
-          taxonomyCode: taxonomy,
+          taxonomyCode: renderingTaxonomy,
+          commercialNumber: renderingId,
         },
       })),
     },
