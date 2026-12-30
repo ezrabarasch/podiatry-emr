@@ -103,7 +103,13 @@ export default function LoginPage() {
 
           <div className="mt-4 flex items-center justify-between text-[13px] text-white/45">
             <label className="flex items-center gap-1.5">
-              <input type="checkbox" name="remember" className="accent-[#1E9E6C]" />
+              {/* Drawn by hand to match the fields; a native checkbox ignores border and background. */}
+              <span className="relative flex">
+                <input type="checkbox" name="remember" className="peer size-4 cursor-pointer appearance-none rounded border border-white/15 bg-white/[0.08] checked:border-[#1E9E6C] checked:bg-[#1E9E6C] focus-visible:border-[rgba(11,123,232,0.6)] focus-visible:bg-white/[0.12] checked:focus-visible:bg-[#1E9E6C]" />
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute inset-0 m-auto size-3 opacity-0 peer-checked:opacity-100">
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              </span>
               Remember me
             </label>
             <button type="button" onClick={() => setShowForgot(true)} className="cursor-pointer hover:text-white/70">
