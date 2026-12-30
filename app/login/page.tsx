@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation'
 const REMEMBER_KEY = 'remi.username'
 
 const inputCls = 'w-full rounded-lg border border-white/15 bg-white/[0.08] py-[11px] pr-3 pl-[38px] text-sm text-white placeholder:text-white/30 outline-none focus:border-[rgba(11,123,232,0.6)] focus:bg-white/[0.12] autofill:[-webkit-text-fill-color:#fff] autofill:[transition:background-color_9999s] max-[480px]:text-base'
-const labelCls = 'mb-1.5 block text-[13px] font-medium text-white/65'
+const labelCls = 'mb-1.5 block text-[13px] font-medium text-white/90'
 
 function FieldIcon({ d }: { d: string }) {
   return (
