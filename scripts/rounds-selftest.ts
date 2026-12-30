@@ -1,6 +1,6 @@
 // Run: TS_NODE_COMPILER_OPTIONS='{"module":"commonjs","moduleResolution":"node"}' npx ts-node --transpile-only scripts/rounds-selftest.ts
 import assert from 'node:assert/strict'
-import { addDays, dayList, dayOfWeek, expandSchedule, firstClash, isYmd, mondayOf, occursOn, parseException, parseSchedule, providerLabel, type Schedule, type ScheduleException } from '../lib/rounds'
+import { addDays, dayList, dayOfWeek, expandSchedule, findConflict, firstClash, isYmd, mondayOf, occursOn, parseException, parseSchedule, providerLabel, type Schedule, type ScheduleException } from '../lib/rounds'
 
 // 2027-01-04 is a Monday.
 assert.equal(dayOfWeek('2027-01-04'), 1)
@@ -48,6 +48,34 @@ const swapped = week(ex({ type: 'provider_swap', newProviderId: 'p2', newProvide
 assert.deepEqual([swapped.providerId, swapped.providerName, swapped.exception?.originalProviderName], ['p2', 'Dr. Two', 'Dr. One'])
 // an exception on a day the pattern no longer covers is ignored
 assert.deepEqual(expandSchedule(make({ endDate: '2027-01-05', exceptions: [ex({ type: 'rescheduled', newDate: '2027-01-07' })] }), '2027-01-04', '2027-01-10').map(o => o.date), ['2027-01-04'])
+
+// combined changes on one day
+const both = week(ex({ type: 'provider_swap', newProviderId: 'p2', newProviderName: 'Dr. Two', newFacilityId: 'f2', newFacilityName: 'Elm' }))[1]
+assert.deepEqual([both.providerName, both.facilityName], ['Dr. Two', 'Elm'])
+const all = week(ex({ type: 'rescheduled', newDate: '2027-01-07', newProviderId: 'p2', newProviderName: 'Dr. Two', newFacilityId: 'f2', newFacilityName: 'Elm' }))
+assert.deepEqual(all.map(o => o.date), ['2027-01-04', '2027-01-07', '2027-01-08'])
+assert.deepEqual([all[1].providerName, all[1].facilityName, all[1].exception?.originalDate], ['Dr. Two', 'Elm', '2027-01-06'])
+// cancelling overrides the rest
+const off = week(ex({ type: 'cancelled', newDate: '2027-01-07', newProviderId: 'p2', newProviderName: 'Dr. Two' }))
+assert.deepEqual([off[1].date, off[1].providerName], ['2027-01-06', 'Dr. One'])
+const fields = { newDate: '2027-01-07', newProviderId: 'p2', newFacilityId: 'f2', note: ' Covering ' }
+assert.deepEqual(parseException(fields), { data: { type: 'rescheduled', ...fields, note: 'Covering' } })
+assert.deepEqual(parseException({ ...fields, newDate: '' }), { data: { type: 'provider_swap', ...fields, newDate: null, note: 'Covering' } })
+assert.deepEqual(parseException({ ...fields, cancelled: true }), { data: { type: 'cancelled', newDate: null, newProviderId: null, newFacilityId: null, note: 'Covering' } })
+assert.ok('errors' in parseException({}))
+
+// double booking
+const rounds = [
+  ...expandSchedule(make(), '2027-01-06', '2027-01-06'),
+  ...expandSchedule(make({ id: 's2', providerId: 'p2', facilityId: 'f2' }), '2027-01-06', '2027-01-06'),
+]
+const want = { date: '2027-01-06', providerId: 'p2', facilityId: 'f2' }
+assert.equal(findConflict(rounds, want, { scheduleId: 's1', date: '2027-01-06' })?.scheduleId, 's2') // cover or move onto a booked pair
+assert.equal(findConflict(rounds, want, { scheduleId: 's2', date: '2027-01-06' }), null) // a round does not clash with itself
+assert.equal(findConflict(rounds, { ...want, facilityId: 'f1' }, { scheduleId: 's1', date: '2027-01-06' }), null) // another facility is fine
+assert.equal(findConflict(expandSchedule(make({ id: 's2', providerId: 'p2', facilityId: 'f2', exceptions: [ex({})] }), '2027-01-06', '2027-01-06'), want, { scheduleId: 's1', date: '2027-01-06' }), null) // cancelled rounds do not count
+const movedOnto = expandSchedule(make({ id: 's3', exceptions: [ex({ type: 'provider_swap', newProviderId: 'p2', newProviderName: 'Dr. Two', newFacilityId: 'f2', newFacilityName: 'Elm' })] }), '2027-01-06', '2027-01-06')
+assert.equal(findConflict(movedOnto, want, { scheduleId: 's1', date: '2027-01-06' })?.scheduleId, 's3') // an earlier cover counts
 
 // clashes
 const bi = (anchor: string) => make({ frequency: 'biweekly', daysOfWeek: [1], startDate: anchor, biweeklyAnchor: anchor })

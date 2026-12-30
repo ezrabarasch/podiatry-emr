@@ -4,8 +4,8 @@
 import { ymdInTz } from './claims'
 
 export type Frequency = 'weekly' | 'biweekly'
-export const EXCEPTION_TYPES = ['cancelled', 'rescheduled', 'relocated', 'provider_swap', 'note'] as const
-export type ExceptionType = (typeof EXCEPTION_TYPES)[number]
+/** The most significant change in a day's row; the new* fields say what actually changes. */
+export type ExceptionType = 'cancelled' | 'rescheduled' | 'relocated' | 'provider_swap' | 'note'
 
 export interface Pattern {
   frequency: Frequency
@@ -119,33 +119,47 @@ export function expandSchedule(s: Schedule, from: string, to: string): Occurrenc
       originalProviderId: s.providerId, originalProviderName: s.providerName,
       originalFacilityId: s.facilityId, originalFacilityName: s.facilityName,
     }
-    if (e.type === 'provider_swap' && e.newProviderId) {
+    if (e.type === 'cancelled') return o // overrides everything else
+    if (e.newProviderId) {
       Object.assign(o, { providerId: e.newProviderId, providerName: e.newProviderName, providerCredentials: newProviderCredentials ?? '' })
     }
-    if (e.type === 'relocated' && e.newFacilityId) {
+    if (e.newFacilityId) {
       Object.assign(o, { facilityId: e.newFacilityId, facilityName: e.newFacilityName })
     }
     return o
   }
 
+  const movedTo = (e?: ScheduleException) => (e && e.type !== 'cancelled' ? e.newDate : undefined)
   const byDate = new Map(s.exceptions.map(e => [e.date, e]))
   const out: Occurrence[] = []
   for (let d = from; d <= to; d = addDays(d, 1)) {
     if (!occursOn(s, d)) continue
     const e = byDate.get(d)
-    if (e?.type !== 'rescheduled') out.push(occurrence(d, e)) // moved days are added below
+    if (!movedTo(e)) out.push(occurrence(d, e)) // moved days are added below
   }
   // A moved round is shown on its new day, even when the original day is outside the range.
   for (const e of s.exceptions) {
-    if (e.type === 'rescheduled' && e.newDate && e.newDate >= from && e.newDate <= to && occursOn(s, e.date)) {
-      out.push(occurrence(e.newDate, e))
-    }
+    const day = movedTo(e)
+    if (day && day >= from && day <= to && occursOn(s, e.date)) out.push(occurrence(day, e))
   }
   return sortOccurrences(out)
 }
 
 export const sortOccurrences = (list: Occurrence[]) =>
   list.sort((a, b) => a.date.localeCompare(b.date) || a.providerName.localeCompare(b.providerName) || a.facilityName.localeCompare(b.facilityName))
+
+/** A live round already putting this provider at this facility that day, other than the one being changed. */
+export function findConflict(
+  list: Occurrence[],
+  target: { date: string; providerId: string; facilityId: string },
+  changing: { scheduleId: string; date: string },
+): Occurrence | null {
+  return list.find(o =>
+    o.date === target.date && o.providerId === target.providerId && o.facilityId === target.facilityId &&
+    o.exception?.type !== 'cancelled' &&
+    !(o.scheduleId === changing.scheduleId && (o.exception?.originalDate ?? o.date) === changing.date),
+  ) ?? null
+}
 
 // ── input validation ─────────────────────────────────────────────────────────
 
@@ -203,26 +217,22 @@ export interface ExceptionInput {
   note: string | null
 }
 
-/** Keeps only the field that belongs to the chosen change. */
+/**
+ * One day's change. Cancelling overrides the rest; otherwise a new date, provider and facility
+ * can be combined, with or without a note.
+ */
 export function parseException(body: unknown): { data: ExceptionInput } | { errors: FieldErrors } {
   const b = (body ?? {}) as Record<string, unknown>
-  const type = b.type as ExceptionType
-  if (!EXCEPTION_TYPES.includes(type)) return { errors: { type: 'Choose a change' } }
   const note = text(b.note)
   if (note.length > 500) return { errors: { note: 'Keep the note under 500 characters' } }
-  const data: ExceptionInput = { type, newDate: null, newProviderId: null, newFacilityId: null, note: note || null }
-  if (type === 'note' && !note) return { errors: { note: 'Enter a note' } }
-  if (type === 'rescheduled') {
-    if (!isYmd(b.newDate)) return { errors: { newDate: 'Choose the new date' } }
-    data.newDate = b.newDate
-  }
-  if (type === 'provider_swap') {
-    if (!text(b.newProviderId)) return { errors: { newProviderId: 'Choose the covering provider' } }
-    data.newProviderId = text(b.newProviderId)
-  }
-  if (type === 'relocated') {
-    if (!text(b.newFacilityId)) return { errors: { newFacilityId: 'Choose the new facility' } }
-    data.newFacilityId = text(b.newFacilityId)
-  }
-  return { data }
+  const none = { newDate: null, newProviderId: null, newFacilityId: null, note: note || null }
+  if (b.cancelled === true || b.type === 'cancelled') return { data: { ...none, type: 'cancelled' } }
+
+  if (b.newDate && !isYmd(b.newDate)) return { errors: { newDate: 'Enter a valid date' } }
+  const newDate = isYmd(b.newDate) ? b.newDate : null
+  const newProviderId = text(b.newProviderId) || null
+  const newFacilityId = text(b.newFacilityId) || null
+  const type: ExceptionType | null = newDate ? 'rescheduled' : newProviderId ? 'provider_swap' : newFacilityId ? 'relocated' : note ? 'note' : null
+  if (!type) return { errors: { form: 'Choose a change or add a note' } }
+  return { data: { type, newDate, newProviderId, newFacilityId, note: note || null } }
 }

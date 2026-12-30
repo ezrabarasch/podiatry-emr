@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireRole } from '@/lib/auth'
 import { fieldError } from '@/lib/api-errors'
-import { occursOn, parseException, toYmd } from '@/lib/rounds'
-import { changeErrors, EDITORS, scheduleInclude, toChangeData, toPattern } from '@/lib/rounds-service'
+import { parseException, toYmd } from '@/lib/rounds'
+import { changeErrors, doubleBooking, EDITORS, scheduleInclude, toChangeData } from '@/lib/rounds-service'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -15,11 +15,14 @@ export async function PUT(request: Request, { params }: Ctx) {
   const { id } = await params
   const existing = await prisma.roundException.findUnique({ where: { id }, include: { schedule: { include: scheduleInclude } } })
   if (!existing?.schedule.active) return notFound()
-  const parsed = parseException(await request.json().catch(() => null))
+  const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>
+  const parsed = parseException(body)
   if ('errors' in parsed) return fieldError(parsed.errors)
-  const pattern = toPattern(existing.schedule)
-  const problem = await changeErrors(existing.schedule, toYmd(existing.date), parsed.data, d => occursOn(pattern, d))
+  const date = toYmd(existing.date)
+  const problem = await changeErrors(existing.schedule, date, parsed.data)
   if (problem) return fieldError(problem)
+  const warning = body.confirm === true ? null : await doubleBooking(existing.schedule, date, parsed.data)
+  if (warning) return NextResponse.json({ error: warning, conflict: true }, { status: 409 })
   await prisma.roundException.update({ where: { id }, data: toChangeData(parsed.data) })
   return NextResponse.json({ id })
 }

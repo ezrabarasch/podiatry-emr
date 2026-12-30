@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { requireRole } from '@/lib/auth'
 import { fieldError } from '@/lib/api-errors'
 import { isYmd, occursOn, parseException, toDate } from '@/lib/rounds'
-import { changeErrors, EDITORS, scheduleInclude, toChangeData, toPattern } from '@/lib/rounds-service'
+import { changeErrors, doubleBooking, EDITORS, scheduleInclude, toChangeData, toPattern } from '@/lib/rounds-service'
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { error } = await requireRole(EDITORS)
@@ -18,8 +18,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isYmd(date) || !occursOn(pattern, date)) return fieldError({ date: 'These rounds do not happen on that day' })
   const parsed = parseException(body)
   if ('errors' in parsed) return fieldError(parsed.errors)
-  const problem = await changeErrors(schedule, date, parsed.data, d => occursOn(pattern, d))
+  const problem = await changeErrors(schedule, date, parsed.data)
   if (problem) return fieldError(problem)
+  const warning = body.confirm === true ? null : await doubleBooking(schedule, date, parsed.data)
+  if (warning) return NextResponse.json({ error: warning, conflict: true }, { status: 409 })
 
   try {
     const created = await prisma.roundException.create({ data: { ...toChangeData(parsed.data), scheduleId: schedule.id, date: toDate(date) } })

@@ -3,8 +3,8 @@
 import type { Prisma, Role } from '@prisma/client'
 import { prisma } from './prisma'
 import {
-  firstClash, fmtDay, providerLabel, toDate, toYmd,
-  type ExceptionInput, type FieldErrors, type Pattern, type Schedule, type ScheduleInput,
+  expandSchedule, findConflict, firstClash, fmtDay, providerLabel, sortOccurrences, toDate, toYmd,
+  type ExceptionInput, type FieldErrors, type Occurrence, type Pattern, type Schedule, type ScheduleInput,
 } from './rounds'
 
 export const VIEWERS: Role[] = ['ADMIN', 'OFFICE', 'PROVIDER']
@@ -114,12 +114,25 @@ export async function clashError(db: Db, providerId: string, facilityId: string,
   return null
 }
 
+/** Every round in the range, one-day changes applied. */
+export async function occurrencesBetween(from: string, to: string): Promise<Occurrence[]> {
+  const range = { gte: toDate(from), lte: toDate(to) }
+  const rows = await prisma.roundSchedule.findMany({
+    where: {
+      active: true,
+      OR: [
+        { startDate: { lte: range.lte }, OR: [{ endDate: null }, { endDate: { gte: range.gte } }] },
+        { exceptions: { some: { newDate: range } } }, // moved into the range from outside it
+      ],
+    },
+    include: scheduleInclude,
+  })
+  return sortOccurrences(rows.flatMap(r => expandSchedule(toSchedule(r), from, to)))
+}
+
 /** Checks a one-day change against the schedule it belongs to. */
-export async function changeErrors(schedule: ScheduleRow, date: string, c: ExceptionInput, occursOn: (d: string) => boolean): Promise<FieldErrors | null> {
-  if (c.newDate) {
-    if (c.newDate === date) return { newDate: 'Choose a different day' }
-    if (occursOn(c.newDate) && !schedule.exceptions.some(e => toYmd(e.date) === c.newDate)) return { newDate: 'These rounds already happen that day' }
-  }
+export async function changeErrors(schedule: ScheduleRow, date: string, c: ExceptionInput): Promise<FieldErrors | null> {
+  if (c.newDate === date) return { newDate: 'Choose a different day' }
   if (c.newProviderId) {
     if (c.newProviderId === schedule.providerId) return { newProviderId: 'That is already the provider' }
     const p = await prisma.provider.findUnique({ where: { id: c.newProviderId }, select: { active: true } })
@@ -131,6 +144,14 @@ export async function changeErrors(schedule: ScheduleRow, date: string, c: Excep
     if (!f?.active) return { newFacilityId: 'Choose an active facility' }
   }
   return null
+}
+
+/** A question to put to the user if the change would book a provider twice at one facility. */
+export async function doubleBooking(schedule: ScheduleRow, date: string, c: ExceptionInput): Promise<string | null> {
+  if (!c.newDate && !c.newProviderId && !c.newFacilityId) return null // cancel or note only
+  const target = { date: c.newDate ?? date, providerId: c.newProviderId ?? schedule.providerId, facilityId: c.newFacilityId ?? schedule.facilityId }
+  const hit = findConflict(await occurrencesBetween(target.date, target.date), target, { scheduleId: schedule.id, date })
+  return hit && `${hit.providerName} already has a round at ${hit.facilityName} on ${fmtDay(target.date, { weekday: 'short', month: 'short', day: 'numeric' })}. Continue anyway?`
 }
 
 export const toChangeData = (c: ExceptionInput) => ({ ...c, newDate: c.newDate ? toDate(c.newDate) : null })
