@@ -24,9 +24,11 @@ const COLORS = [
   'bg-gray-200 text-gray-900 border-gray-500',
 ]
 
-/** The same provider always gets the same colour. */
-export function colorFor(providerId: string): string {
-  let h = 0x811c9dc5 // FNV-1a
-  for (const c of providerId) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193)
-  return COLORS[((h ^ (h >>> 16)) >>> 0) % COLORS.length]
+/**
+ * Colours go out in the order providers were added: the first eight all differ, and adding a
+ * provider never recolours the others. Pass the full list, not just the providers on screen.
+ */
+export function providerColors(providers: { id: string; createdAt: string }[]): (providerId: string) => string {
+  const order = [...providers].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).map(p => p.id)
+  return id => COLORS[order.includes(id) ? order.indexOf(id) % COLORS.length : COLORS.length - 1]
 }

@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   const practiceId = new URL(request.url).searchParams.get('practiceId')
   const items = await prisma.provider.findMany({
     where: practiceId ? { practices: { some: { practiceId } } } : undefined,
-    select: { id: true, firstName: true, lastName: true, credentials: true, active: true },
+    select: { id: true, firstName: true, lastName: true, credentials: true, active: true, createdAt: true },
     orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
   })
   return NextResponse.json({ items })
