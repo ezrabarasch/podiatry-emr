@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: '/admin/billing', destination: '/billing', permanent: false },
+      { source: '/admin/billing/fee-schedule', destination: '/billing/settings/fee-schedule', permanent: false },
       { source: '/admin/billing/claims/:path*', destination: '/billing/:path*', permanent: false },
     ]
   },

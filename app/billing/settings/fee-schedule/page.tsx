@@ -102,7 +102,7 @@ export default function FeeSchedulePage() {
   ]
 
   return (
-    <AdminShell>
+    <AdminShell billing title="Billing settings">
       <div className="flex items-start justify-between mb-4">
         <div>
           <h2 className="text-2xl font-semibold text-text">Fee Schedule</h2>

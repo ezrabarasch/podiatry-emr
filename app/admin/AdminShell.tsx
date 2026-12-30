@@ -11,7 +11,6 @@ const TABS = [
   { href: '/admin/facilities', label: 'Facilities' },
   { href: '/admin/practices', label: 'Practices' },
   { href: '/admin/integrations', label: 'Integrations' },
-  { href: '/admin/billing/fee-schedule', label: 'Fee Schedule' },
   { href: '/admin/careflow-rules', label: 'Careflow Rules' },
   { href: '/admin/sessions', label: 'Session Log' },
 ]
@@ -19,7 +18,7 @@ const TABS = [
 // Client-side guard for admin pages. The API routes are the authoritative
 // check; this is UX so non-admins never see the chrome.
 // `billing` is the Billing section: same admin guard, its own title, no Admin sub-links.
-export default function AdminShell({ children, billing = false }: { children: ReactNode; billing?: boolean }) {
+export default function AdminShell({ children, billing = false, title }: { children: ReactNode; billing?: boolean; title?: string }) {
   const { data: session, status } = useSession()
   const router = useRouter()
   const pathname = usePathname()
@@ -42,7 +41,7 @@ export default function AdminShell({ children, billing = false }: { children: Re
 
   return (
     <PageShell>
-      <h1 className="text-2xl font-semibold text-text mb-4">{billing ? 'Billing Dashboard' : 'Admin'}</h1>
+      <h1 className="text-2xl font-semibold text-text mb-4">{title ?? (billing ? 'Billing Dashboard' : 'Admin')}</h1>
       {!billing && <div className="border-b border-border mb-6 flex gap-6">
         {TABS.map(tab => (
           <button

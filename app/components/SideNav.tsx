@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { useSession, signOut } from 'next-auth/react'
 import { useRouter, usePathname } from 'next/navigation'
 
-type Item = { label: string; href: string; match: (p: string) => boolean; icon?: ReactNode }
+type Item = { label: string; href: string; match: (p: string) => boolean; icon?: ReactNode; indent?: boolean }
 
 const CLINICAL: Item[] = [
   { label: 'Patients', href: '/dashboard', match: p => p === '/dashboard' || p.startsWith('/patients') },
@@ -17,20 +17,24 @@ const ADMIN: Item[] = [
   { label: 'Practices', href: '/admin/practices', match: p => p.startsWith('/admin/practices') },
   { label: 'Providers', href: '/admin/providers', match: p => p.startsWith('/admin/providers') },
   { label: 'Integrations', href: '/admin/integrations', match: p => p.startsWith('/admin/integrations') },
-  { label: 'Fee Schedule', href: '/admin/billing/fee-schedule', match: p => p.startsWith('/admin/billing/fee-schedule') },
   { label: 'Sessions', href: '/admin/sessions', match: p => p.startsWith('/admin/sessions') },
 ]
 
 // Billing is its own top-level item, outside the Clinical and Admin groups.
 const BILLING: Item[] = [
   {
-    label: 'Billing', href: '/billing', match: p => p.startsWith('/billing'),
+    label: 'Billing', href: '/billing', match: p => p.startsWith('/billing') && !p.startsWith('/billing/settings'),
     icon: (
       <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 mr-2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
       </svg>
     ),
   },
+]
+
+// Shown under Billing only while in the Billing section.
+const BILLING_SUB: Item[] = [
+  { label: 'Settings', href: '/billing/settings', match: p => p.startsWith('/billing/settings'), indent: true },
 ]
 
 const initials = (name?: string | null) =>
@@ -51,7 +55,7 @@ export default function SideNav() {
           <button
             key={item.label}
             onClick={() => router.push(item.href)}
-            className={`w-full flex items-center px-3 py-2 rounded-md text-sm font-medium text-left border-l-2 transition-colors ${
+            className={`w-full flex items-center px-3 py-2 rounded-md text-sm font-medium text-left border-l-2 transition-colors ${item.indent ? 'pl-9' : ''} ${
               active
                 ? 'border-secondary bg-white/10 text-white'
                 : 'border-transparent text-white/70 hover:bg-white/5 hover:text-white'
@@ -79,7 +83,7 @@ export default function SideNav() {
       {/* Menu */}
       <nav className="flex-1 px-2 py-2 space-y-6 overflow-y-auto">
         {renderSection('Clinical', CLINICAL)}
-        {user?.role === 'ADMIN' && renderSection(null, BILLING)}
+        {user?.role === 'ADMIN' && renderSection(null, pathname.startsWith('/billing') ? [...BILLING, ...BILLING_SUB] : BILLING)}
         {user?.role === 'ADMIN' && renderSection('Admin', ADMIN)}
       </nav>
 

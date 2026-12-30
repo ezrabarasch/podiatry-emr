@@ -2,7 +2,7 @@
 
 EMR payer names are PCC billing-category labels ("Resident Liability",
 "X-over Medicare B to Medicaid"), not insurers, so a name guess is unsafe:
-an explicit stedi_payer_map row wins, then payerType MEDICARE -> CMS, and
+an active stedi_payer_map row wins, then payerType MEDICARE -> CMS, and
 anything else returns None (the worker marks it needs_review, never guesses).
 """
 import re
@@ -15,7 +15,7 @@ def normalize(name):
 
 
 def resolve(cur, payer_name, payer_type):
-    cur.execute('SELECT "stediPayerId" FROM stedi_payer_map WHERE "labelKey" = %s', (normalize(payer_name),))
+    cur.execute('SELECT "stediPayerId" FROM stedi_payer_map WHERE "labelKey" = %s AND active', (normalize(payer_name),))
     row = cur.fetchone()
     if row:
         return row[0]

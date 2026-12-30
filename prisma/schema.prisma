@@ -1051,10 +1051,16 @@ model StediEligibilityCheck {
   @@map("stedi_eligibility_checks")
 }
 
+// Payer name -> Stedi payer ID, edited under Billing > Settings. Claims and the eligibility worker read it.
 model StediPayerMap {
-  labelKey     String @id
+  labelKey     String   @id // payerKey(displayName)
+  id           String   @unique @default(dbgenerated("(gen_random_uuid())::text"))
   stediPayerId String
   displayName  String
+  payerType    String?  // Medicare | Medicaid | Commercial | Other
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
 
   @@map("stedi_payer_map")
 }

@@ -1,6 +1,7 @@
 // Self-test for the pure claims logic (no DB, no network).
 // Run: TS_NODE_COMPILER_OPTIONS='{"module":"commonjs","moduleResolution":"node"}' npx ts-node --transpile-only scripts/claims-selftest.ts
 import assert from 'node:assert/strict'
+import { parsePayerMapping, payerKey } from '../lib/payer-map'
 import { createHmac } from 'node:crypto'
 import { claimDelayDays, formatZip, parseContacts, parsePracticeIds, parsePreferences, serviceTypesOf, ZIP_PLUS4 } from '../lib/facility'
 import { parseFacilityBilling } from '../lib/facility-billing'
@@ -274,5 +275,13 @@ assert.deepEqual(parseTaxonomy(' 213e00000x '), { code: '213E00000X', error: nul
 assert.deepEqual(parseTaxonomy(''), { code: null, error: null })
 assert.ok(parseTaxonomy('213E').error)
 assert.ok(parseTaxonomy('213E00000X1').error)
+
+// ── payer mapping rows ──
+assert.equal(payerKey('  FL  MCD MNG-Molina   Healthcare '), 'fl mcd mng-molina healthcare')
+assert.deepEqual(parsePayerMapping({ payerName: ' Medicare  B ', stediPayerId: ' cms ', payerType: 'Medicare' }), { data: { displayName: 'Medicare B', labelKey: 'medicare b', stediPayerId: 'CMS', payerType: 'Medicare' } })
+assert.ok('error' in parsePayerMapping({ payerName: 'x' }))
+assert.ok('error' in parsePayerMapping({ payerName: 'x', stediPayerId: 'A B' }))
+assert.ok('error' in parsePayerMapping({ payerType: 'Nope' }, true))
+assert.deepEqual(parsePayerMapping({ active: false }, true), { data: { active: false } })
 
 console.log('claims selftest: all assertions passed')

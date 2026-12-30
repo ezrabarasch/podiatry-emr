@@ -3,8 +3,9 @@
 import type { ClaimEventType, ClaimStatus, Prisma, PrismaClient } from '@prisma/client'
 import {
   buildClaim, generatePatientControlNumberFrom, pickBillingPractice, scrubClaim, ymdInTz,
-  type ClaimContext, type ClaimDraft, type PayerKind,
+  type ClaimContext, type ClaimDraft,
 } from '@/lib/claims'
+import { payerKey } from './payer-map'
 import {
   CATEGORY_TEXT, computeEraOutcome, outcomeOf, parseX12Statuses, reasonLabel, submitToStedi,
   type ParsedEra, type StatusCode,
@@ -43,11 +44,10 @@ async function event(db: Db, claimId: string, eventType: ClaimEventType, descrip
   })
 }
 
-/** Same rule as the eligibility worker: explicit map row, then Medicare -> CMS, else unresolved (never guessed). */
-export async function resolvePayerId(db: Db, payerName: string, payerType: PayerKind): Promise<string | null> {
-  const key = payerName.trim().toLowerCase().replace(/\s+/g, ' ')
-  const row = await db.stediPayerMap.findUnique({ where: { labelKey: key } })
-  return row?.stediPayerId ?? (payerType === 'MEDICARE' ? 'CMS' : null)
+/** The active payer mapping for this coverage name, else unresolved (never guessed). */
+export async function resolvePayerId(db: Db, payerName: string): Promise<string | null> {
+  const row = await db.stediPayerMap.findFirst({ where: { labelKey: payerKey(payerName), active: true } })
+  return row?.stediPayerId ?? null
 }
 
 export async function nextPatientControlNumber(db: Db): Promise<string> {
@@ -79,7 +79,7 @@ export async function loadClaimContext(db: Db, visitId: string, patientControlNu
       addr: { ...practice, zipCode: practice.zip }, taxonomyCode: practice.taxonomyCode, insuranceGroupIds: practice.insuranceGroupIds,
     } : null,
     fees: Object.fromEntries(fees.map(f => [f.cptCode, Number(f.amount)])),
-    payerId: cov ? await resolvePayerId(db, cov.payerName, cov.payerType) : null,
+    payerId: cov ? await resolvePayerId(db, cov.payerName) : null,
     patientControlNumber,
     submitterId: process.env.STEDI_SUBMITTER_ID || null,
   }
