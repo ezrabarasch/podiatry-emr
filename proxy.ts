@@ -11,5 +11,6 @@ export const config = {
     '/dashboard/:path*',
     '/patients/:path*',
     '/visits/:path*',
+    '/scheduler/:path*',
   ],
 }

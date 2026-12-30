@@ -100,6 +100,8 @@ model Facility {
   practices     FacilityPractice[]
   contacts      FacilityContact[]
   patients      Patient[]
+  roundSchedules   RoundSchedule[]
+  roundRelocations RoundException[] @relation("RoundRelocation")
 
   @@map("facilities")
 }
@@ -161,6 +163,7 @@ model Practice {
   serviceTypes PracticeServiceType[]
 
   insuranceGroupIds PracticeInsuranceGroupId[]
+  roundSchedules RoundSchedule[]
 
   @@map("practices")
 }
@@ -205,6 +208,8 @@ model Provider {
   visits        Visit[]
   practices     ProviderPractice[]
   insuranceIds  ProviderInsuranceId[]
+  roundSchedules RoundSchedule[]
+  roundCovers    RoundException[] @relation("RoundCover")
 
   @@map("providers")
 }
@@ -1211,4 +1216,68 @@ model FeeScheduleItem {
   updatedAt DateTime @updatedAt
 
   @@map("fee_schedule_items")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SCHEDULING — provider rounds at facilities. Expansion into dates: lib/rounds.ts
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum RoundFrequency {
+  weekly
+  biweekly
+}
+
+enum RoundExceptionType {
+  cancelled
+  rescheduled   // moved to newDate
+  relocated     // same day, newFacilityId
+  provider_swap // newProviderId covers
+  note          // nothing changes; a note on that day
+}
+
+model RoundSchedule {
+  id             String         @id @default(uuid())
+  providerId     String
+  facilityId     String
+  practiceId     String
+  frequency      RoundFrequency @default(weekly)
+  daysOfWeek     Int[]          // 0=Sun ... 6=Sat (CHECK constraint in the migration)
+  startDate      DateTime       @db.Date
+  endDate        DateTime?      @db.Date // null = indefinite
+  biweeklyAnchor DateTime?      @db.Date // biweekly: Monday of the first active week
+  oneOff         Boolean        @default(false) // true = the single day startDate
+  active         Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  provider   Provider         @relation(fields: [providerId], references: [id])
+  facility   Facility         @relation(fields: [facilityId], references: [id])
+  practice   Practice         @relation(fields: [practiceId], references: [id])
+  exceptions RoundException[]
+
+  @@index([providerId])
+  @@index([facilityId])
+  @@index([practiceId])
+  @@map("round_schedules")
+}
+
+model RoundException {
+  id            String             @id @default(uuid())
+  scheduleId    String
+  date          DateTime           @db.Date // the occurrence being changed
+  type          RoundExceptionType
+  newDate       DateTime?          @db.Date
+  newProviderId String?
+  newFacilityId String?
+  note          String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  schedule    RoundSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  newProvider Provider?     @relation("RoundCover", fields: [newProviderId], references: [id])
+  newFacility Facility?     @relation("RoundRelocation", fields: [newFacilityId], references: [id])
+
+  @@unique([scheduleId, date])
+  @@index([newDate])
+  @@map("round_exceptions")
 }
