@@ -6,7 +6,7 @@ import { SessionProvider } from './providers'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'QWC Podiatry',
+  title: 'Remi',
   description: 'Clinical Documentation System',
 }
 
